@@ -15,6 +15,7 @@
     muted: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>',
     sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
     full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
+    pip: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg>',
     channels: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 2 4 4 4-4"/></svg>',
     down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'
@@ -125,6 +126,7 @@
         '<div class="tv-controls">' +
           '<button type="button" class="tv-btn" data-act="sound" aria-label="Activar sonido">' + ICON.muted + '</button>' +
           selector +
+          '<button type="button" class="tv-btn" data-act="pip" aria-label="Monitor flotante" aria-pressed="false" title="Monitor flotante" hidden style="display:none">' + ICON.pip + '</button>' +
           '<button type="button" class="tv-btn" data-act="full" aria-label="Pantalla completa">' + ICON.full + '</button>' +
         '</div>' + menu +
       '</div>';
@@ -138,6 +140,7 @@
       stat: this.root.querySelector('[data-role="static"]'),
       now: this.root.querySelector('[data-role="now"]'),
       sound: this.root.querySelector('[data-act="sound"]'),
+      pip: this.root.querySelector('[data-act="pip"]'),
       menu: this.root.querySelector('[data-role="options"]'),
       menuTrigger: this.root.querySelector('[data-act="channels"]'),
       channelSearch: this.root.querySelector('[data-role="channel-search"]'),
@@ -156,6 +159,7 @@
       if (action === 'sound') self.alternarSonido();
       else if (action === 'channels') self.alternarMenu();
       else if (action === 'close-menu') self.cerrarMenu();
+      else if (action === 'pip') self.alternarPiP();
       else if (action === 'full') self.pantallaCompleta();
       else if (action === 'exit-full') self.cerrarPantallaCompleta();
       else if (action === 'resume') self.reanudar();
@@ -293,7 +297,59 @@
     }
   };
 
+  // PiP nativo: únicamente el video HLS existente; no se duplica la señal.
+  Monitor.prototype.modoPiP = function (v) {
+    if (!v || v.tagName !== 'VIDEO' || v.readyState < 1 || !v.videoWidth || v.disablePictureInPicture) return '';
+    if (document.pictureInPictureEnabled && typeof v.requestPictureInPicture === 'function') return 'standard';
+    try {
+      if (typeof v.webkitSetPresentationMode === 'function' && typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture')) return 'webkit';
+    } catch (_) {}
+    return '';
+  };
+
+  Monitor.prototype.pintarPiP = function () {
+    var b = this.el.pip, v = this.media;
+    if (!b) return;
+    var activo = !!v && (document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture');
+    var visible = activo || !!this.modoPiP(v);
+    b.hidden = !visible;
+    b.style.display = visible ? '' : 'none';
+    b.classList.toggle('on', activo);
+    b.setAttribute('aria-pressed', String(activo));
+    b.setAttribute('aria-label', activo ? 'Cerrar monitor flotante' : 'Monitor flotante');
+    b.title = b.getAttribute('aria-label');
+  };
+
+  Monitor.prototype.alternarPiP = async function () {
+    var v = this.media, modo = this.modoPiP(v);
+    if (!v || !modo || this._pipPendiente) return;
+    this._pipPendiente = true;
+    try {
+      if (document.pictureInPictureElement === v) await document.exitPictureInPicture();
+      else if (v.webkitPresentationMode === 'picture-in-picture') v.webkitSetPresentationMode('inline');
+      else if (modo === 'standard') await v.requestPictureInPicture();
+      else v.webkitSetPresentationMode('picture-in-picture');
+      // Si el usuario cambió de canal mientras se abría PiP, cerrar el video anterior.
+      if (this.media !== v && document.pictureInPictureElement === v) await document.exitPictureInPicture();
+    } catch (_) {
+      if (this.media === v) {
+        this.el.pip.title = 'El navegador no permitió abrir el monitor flotante';
+        // No alterar la reproducción ni el estado de la señal por un fallo de PiP.
+      }
+    } finally {
+      this._pipPendiente = false;
+      this.pintarPiP();
+    }
+  };
+
   Monitor.prototype.limpiarMedia = function () {
+    var anterior = this.media;
+    if (anterior && anterior.tagName === 'VIDEO') {
+      try {
+        if (document.pictureInPictureElement === anterior && document.exitPictureInPicture) document.exitPictureInPicture().catch(function () {});
+        else if (anterior.webkitPresentationMode === 'picture-in-picture') anterior.webkitSetPresentationMode('inline');
+      } catch (_) {}
+    }
     this.notificarAudiencia(false);
     clearTimeout(this._programaT); this._programaT = null;
     clearTimeout(this._vigilaT); clearTimeout(this._reintentoT);
@@ -302,6 +358,7 @@
       try { this.media.pause(); this.media.removeAttribute('src'); this.media.load(); } catch (e) {}
     }
     this.media = null;
+    this.pintarPiP();
     this.el.media.innerHTML = '';
   };
 
@@ -353,6 +410,10 @@
     v.controls = false;
     this.el.media.appendChild(v);
     this.media = v;
+    ['loadedmetadata','loadeddata','resize','playing','enterpictureinpicture','leavepictureinpicture','webkitpresentationmodechanged','emptied'].forEach(function (evento) {
+      v.addEventListener(evento, function () { if (self.media === v) self.pintarPiP(); });
+    });
+    this.pintarPiP();
     v.addEventListener('playing', function () {
       if (self.media === v) { self.estado('', ''); self.notificarAudiencia(true); }
     });
