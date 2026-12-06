@@ -148,12 +148,6 @@
         if(img.getAttribute('src')!==src)img.setAttribute('src',src);
         link.setAttribute('aria-label','Abrir app de '+nombre);
         link.title='Abrir app de '+nombre;
-        var bottom=document.getElementById('embedBottomLogo'), bottomLink=document.getElementById('embedBottomApp');
-        if(bottom&&bottomLink){
-          bottom.onerror=function(){this.onerror=null;this.src=fallback;};
-          if(bottom.getAttribute('src')!==src)bottom.setAttribute('src',src);
-          bottomLink.setAttribute('aria-label',link.getAttribute('aria-label'));bottomLink.title=link.title;
-        }
       }
     }
     document.title=nombre+' · TV Digital';marca.replaceChildren();
@@ -305,17 +299,6 @@
   V.monitor = function () {
     view.innerHTML = '<section class="section monitor-distribuido"><div id="monitor"></div><div id="canalesEstado" class="muted" role="status"></div></section>';
     montarMonitor();
-    if (modoEmbed) {
-      var controls=document.querySelector('#monitor .tv-controls');
-      var appLink=document.getElementById('monitorApp'), portalLink=document.getElementById('monitorPortal');
-      var middle=document.createElement('div');middle.className='embed-controls-center';
-      while(controls.firstChild)middle.appendChild(controls.firstChild);
-      var left=appLink.cloneNode(true),right=portalLink.cloneNode(true);
-      left.id='embedBottomApp';right.id='embedBottomPortal';
-      var logo=left.querySelector('img');logo.id='embedBottomLogo';
-      logo.onerror=function(){this.onerror=null;this.src='./assets/tvd-logo-192-v1.png';};
-      controls.append(left,middle,right);
-    }
     actualizarLeyendaCanales();
   };
 
