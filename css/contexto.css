@@ -13,3 +13,14 @@
 
 /* v0.4.1 · Identidad EO e invitación de instalación. */
 .wordmark{display:flex;align-items:center;gap:8px;min-width:0;line-height:1.15}.wordmark .context-logo{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:contain;margin:0;padding:3px;border-radius:7px;background:#fff}.wordmark .context-name{color:var(--text);min-width:0;overflow-wrap:anywhere}.topbar-brand{flex:1}.topbar-actions{flex:0 0 auto}.install-app{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:5px 3px;background:transparent;border:0;border-radius:0;color:var(--accent);font-size:12px;font-weight:700;white-space:nowrap;animation:tvd-install-pulse 3.2s ease-in-out infinite}.install-app svg{width:19px;height:19px}.install-app:hover{text-decoration:underline}.install-app:disabled{opacity:.55;animation:none}.install-app[hidden]{display:none!important}@keyframes tvd-install-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.78;transform:scale(1.035)}}@media(prefers-reduced-motion:reduce){.install-app{animation:none}}@media(max-width:420px){.topbar{gap:6px;padding-left:10px;padding-right:10px}.wordmark{font-size:15px;gap:6px}.wordmark .context-logo{width:29px;height:29px;flex-basis:29px}.topbar-actions{gap:2px}.topbar-actions .pill{font-size:11px;padding:0 9px}.topbar-actions .icon-btn{width:34px}.install-app{font-size:11px;gap:3px}.install-app svg{width:16px;height:16px}}
+
+/* v0.4.6 · Acceso distribuido: conserva exclusivamente identidad y monitor. */
+html.tvd-monitor-only body {padding:0;min-height:100vh;min-height:100dvh;}
+.tvd-monitor-only .tabbar,.tvd-monitor-only .app-footer,.tvd-monitor-only .topbar-actions,.tvd-monitor-only .app-version,.tvd-monitor-only .skip {display:none!important;}
+.tvd-monitor-only .topbar {position:static;min-height:0;max-width:none;padding:6px 8px;box-sizing:border-box;}
+.tvd-monitor-only .wordmark {cursor:default;}
+.tvd-monitor-only #view {width:100%;max-width:none;margin:0;padding:0;box-sizing:border-box;}
+.tvd-monitor-only .monitor-distribuido {padding:0;margin:0;}
+.tvd-monitor-only .tv {border-radius:0;box-shadow:none;box-sizing:border-box;}
+.tvd-monitor-only #canalesEstado:not(:empty) {padding:5px 8px;font-size:12px;}
+.tvd-monitor-only .tv-options-list {max-height:min(300px,40vh);}
