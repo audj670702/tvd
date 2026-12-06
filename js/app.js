@@ -6,6 +6,8 @@
 (function () {
   var CFG = window.TVD_CONFIG;
   var soloMonitor = new URLSearchParams(location.search).get('monitor') === '1';
+  var modoEmbed = soloMonitor && new URLSearchParams(location.search).get('embed') === '1';
+  if (modoEmbed) document.documentElement.classList.add('tvd-embed');
   var contexto, contextoError='';
   try { contexto=window.TVD_CONTEXTO.resolver(location.search,CFG); } catch (_) { contexto={app:'TVD',modo:'EO',eo:''};contextoError='El enlace de esta empresa no es válido.'; }
   if (soloMonitor) document.documentElement.classList.add('tvd-monitor-only');
@@ -126,11 +128,28 @@
     if (window.self !== window.top) {
       [portal,app].forEach(function(a){a.target='_blank';a.rel='noopener noreferrer';});
     }
+    if (modoEmbed) {
+      var img=document.createElement('img');
+      img.id='embedAppLogo';img.src='./assets/tvd-logo-192-v1.png';img.alt='';img.width=30;img.height=30;
+      app.replaceChildren(img);nav.insertBefore(app,portal);
+      app.target=portal.target='_blank';app.rel=portal.rel='noopener noreferrer';
+    }
     nav.hidden=false;
   }
   function pintarIdentidad() {
     var insignia=contexto.modo==='EO'?insigniaActual():null,nombre=insignia?insignia.nombre:nombreApp(),marca=document.querySelector('.wordmark');
     var urlLogo=(insignia&&insignia.logo)||(DATA.identidad&&DATA.identidad.logo)||'';
+    if (modoEmbed) {
+      var img=document.getElementById('embedAppLogo'), link=document.getElementById('monitorApp');
+      if(img){
+        var fallback='./assets/tvd-logo-192-v1.png';
+        var src=/^https:\/\//i.test(urlLogo)?urlLogo:fallback;
+        img.onerror=function(){this.onerror=null;this.src=fallback;};
+        if(img.getAttribute('src')!==src)img.setAttribute('src',src);
+        link.setAttribute('aria-label','Abrir app de '+nombre);
+        link.title='Abrir app de '+nombre;
+      }
+    }
     document.title=nombre+' · TV Digital';marca.replaceChildren();
     if (soloMonitor) { marca.removeAttribute('href'); marca.setAttribute('role','heading'); marca.setAttribute('aria-level','1'); }
     if(/^https:\/\//i.test(urlLogo)) {
