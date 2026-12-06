@@ -73,6 +73,8 @@
     this.canales = opts.canales || [];
     this.mostrarCanales = opts.mostrarCanales !== false;
     this.muted = true;
+    this._pipConfirmar = !!opts.confirmarPiP;
+    this._pipCanal = opts.canalPiP || '';
     this.hls = null;
     this.media = null;
     this.fullscreenFallback = false;
@@ -159,7 +161,8 @@
       if (action === 'sound') self.alternarSonido();
       else if (action === 'channels') self.alternarMenu();
       else if (action === 'close-menu') self.cerrarMenu();
-      else if (action === 'pip') self.alternarPiP();
+      else if (action === 'pip' || action === 'pip-confirmar') self.alternarPiP();
+      else if (action === 'pip-cancelar') self.cancelarConfirmacionPiP();
       else if (action === 'full') self.pantallaCompleta();
       else if (action === 'exit-full') self.cerrarPantallaCompleta();
       else if (action === 'resume') self.reanudar();
@@ -298,8 +301,13 @@
   };
 
   // PiP nativo: únicamente el video HLS existente; no se duplica la señal.
+  function iosInstalado() {
+    return (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && (navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches);
+  }
+
   Monitor.prototype.modoPiP = function (v) {
-    if (v && v.tagName === 'IFRAME') return window.top === window && window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === 'function' ? 'document' : '';
+    if (v && v.tagName === 'IFRAME') return '';
+    if (v && v.tagName === 'VIDEO' && iosInstalado()) return 'browser';
     if (!v || v.tagName !== 'VIDEO' || v.readyState < 1 || !v.videoWidth || v.disablePictureInPicture) return '';
     if (document.pictureInPictureEnabled && typeof v.requestPictureInPicture === 'function') return 'standard';
     try {
@@ -319,6 +327,41 @@
     b.setAttribute('aria-pressed', String(activo));
     b.setAttribute('aria-label', activo ? 'Cerrar monitor flotante' : 'Monitor flotante');
     b.title = b.getAttribute('aria-label');
+    this.pintarConfirmacionPiP();
+  };
+
+  Monitor.prototype.pintarConfirmacionPiP = function () {
+    var self = this, c = this.canales[this.idx];
+    var panel = this.el.console.querySelector('[data-role="pip-confirmar"]');
+    var mostrar = this._pipConfirmar && c && c.codigo === this._pipCanal && c.tipo === 'hls' && !iosInstalado();
+    if (!mostrar) { if (panel) panel.remove(); return; }
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.dataset.role = 'pip-confirmar';
+      panel.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px;background:#152338;color:#fff;border-radius:0 0 8px 8px;font:13px system-ui,sans-serif';
+      var confirmar = document.createElement('button'); confirmar.type = 'button'; confirmar.dataset.act = 'pip-confirmar'; confirmar.style.cssText = 'border:0;border-radius:6px;background:#1756a9;color:#fff;padding:9px 13px;font:inherit;cursor:pointer'; confirmar.textContent = 'Activar monitor flotante';
+      var cancelar = document.createElement('button'); cancelar.type = 'button'; cancelar.dataset.act = 'pip-cancelar'; cancelar.style.cssText = 'border:0;background:transparent;color:#fff;padding:8px;font:inherit;cursor:pointer'; cancelar.textContent = 'Cancelar';
+      panel.append(confirmar, cancelar); this.el.console.appendChild(panel);
+    }
+    var boton = panel.querySelector('[data-act="pip-confirmar"]');
+    boton.disabled = !this.modoPiP(this.media);
+    boton.textContent = boton.disabled ? 'Preparando señal…' : 'Activar monitor flotante';
+  };
+
+  Monitor.prototype.cancelarConfirmacionPiP = function () {
+    this._pipConfirmar = false;
+    var u = new URL(location.href); u.searchParams.delete('pip'); u.searchParams.delete('ch');
+    try { history.replaceState(history.state, '', u.href); } catch (_) {}
+    this.pintarConfirmacionPiP();
+  };
+
+  Monitor.prototype.abrirPiPNavegador = function () {
+    var c = this.canales[this.idx]; if (!c || c.tipo !== 'hls') return;
+    var u = new URL(location.pathname, location.origin), p = new URLSearchParams(location.search);
+    var eo = p.get('eo') || p.get('codigoEO'); if (eo) u.searchParams.set('eo', eo);
+    u.searchParams.set('monitor', '1'); u.searchParams.set('ch', c.codigo); u.searchParams.set('pip', '1'); u.hash = '/inicio';
+    // El gesto directo conserva la autorización para abrir una pestaña externa en iOS.
+    var a = document.createElement('a'); a.href = u.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove();
   };
 
   Monitor.prototype.avisoPiP = function (texto) {
@@ -339,9 +382,10 @@
   Monitor.prototype.alternarPiP = async function () {
     var v = this.media, modo = this.modoPiP(v);
     if (this._pipPendiente) return;
+    if (modo === 'browser') { this.abrirPiPNavegador(); return; }
     if (!v || !modo) { this.avisoPiP('Monitor flotante no disponible para este reproductor.'); return; }
     this._pipPendiente = true;
-    var cerrando = document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture' || !!this._pipVirtual;
+    var cerrando = document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture';
     try {
       if (modo === 'document') await this.alternarPiPVirtual(v);
       else if (document.pictureInPictureElement === v) await document.exitPictureInPicture();
@@ -362,6 +406,7 @@
         setTimeout(function () {
           if (self.media !== v) return;
           var activo = document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture';
+          if (activo && !cerrando && self._pipConfirmar) self.cancelarConfirmacionPiP();
           if (activo === cerrando) self.avisoPiP('El navegador no confirmó ' + (cerrando ? 'el cierre' : 'la apertura') + ' del monitor flotante.');
           self.pintarPiP();
         }, 900);
@@ -461,6 +506,7 @@
     var c = this.canales[i];
     if (!c) return;
     this.idx = i;
+    if (this._pipConfirmar && conEfecto && c.codigo !== this._pipCanal) this.cancelarConfirmacionPiP();
     this._ultimoAjusteReloj = 0;
     this.cerrarMenu();
     this.limpiarMedia();
