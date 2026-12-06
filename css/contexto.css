@@ -38,3 +38,37 @@ html.tvd-monitor-only body {padding:0;min-height:100vh;min-height:100dvh;}
 #openMonitor[hidden]{display:none!important;}
 .tabbar.has-monitor-access{grid-template-columns:repeat(6,minmax(0,1fr));}
 @media(max-width:360px){.tabbar.has-monitor-access{padding-left:3px;padding-right:3px;}.tabbar.has-monitor-access a{font-size:10px;}}
+
+/* v0.4.10 · Monitor distribuido: unidad visual y controles dentro del viewport. */
+html.tvd-monitor-only body {
+  display:flex;flex-direction:column;align-items:center;
+  min-height:0;height:100vh;height:100dvh;
+  background:#152338;overflow:auto;
+}
+.tvd-monitor-only .topbar {
+  flex:0 0 auto;width:100%;padding:4px 6px 0;
+  background:linear-gradient(145deg,#30435b,#152338);border:1px solid #455a73;border-bottom:0;
+  border-radius:10px 10px 0 0;
+}
+.tvd-monitor-only .topbar-brand{display:none!important;}
+.tvd-monitor-only .monitor-nav {
+  width:100%;flex:1 1 auto;justify-content:space-between;
+  box-sizing:border-box;min-height:30px;padding:1px 4px;gap:8px;
+  border:1px solid #ffffff26;border-radius:999px;background:#101d2c;
+}
+.tvd-monitor-only .monitor-nav-link{min-width:30px;min-height:30px;padding:1px 5px;border-radius:999px;}
+.tvd-monitor-only .monitor-nav-link img{width:26px;height:26px;object-fit:contain;background:#fff;border-radius:5px;}
+.tvd-monitor-only .monitor-nav-link:hover{background:#ffffff20;}
+.tvd-monitor-only #view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+.tvd-monitor-only .monitor-distribuido{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+.tvd-monitor-only #monitor{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+.tvd-monitor-only .tv{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:4px 6px 0;border-top:0;border-radius:0 0 10px 10px;}
+.tvd-monitor-only .tv-screen{flex:1 1 auto;min-height:0;aspect-ratio:auto;}
+.tvd-monitor-only .tv-controls{flex:0 0 44px;position:relative;}
+.tvd-monitor-only .tv-resume:not([hidden]){flex:0 0 auto;}
+.tvd-monitor-only #canalesEstado:empty{display:none;}
+.tvd-monitor-only #canalesEstado:not(:empty){flex:0 0 auto;color:#dbeafe;}
+.tvd-monitor-only .tv-options{max-height:100%;overflow:auto;box-sizing:border-box;}
+.tvd-monitor-only .tv-options-list{max-height:min(300px,40vh);}
+.tvd-monitor-only .tv-screen:fullscreen,.tvd-monitor-only .tv-screen:-webkit-full-screen{height:100dvh;width:100vw;}
+@media(max-height:160px){html.tvd-monitor-only body{min-height:160px;}}
