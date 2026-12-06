@@ -321,22 +321,55 @@
     b.title = b.getAttribute('aria-label');
   };
 
+  Monitor.prototype.avisoPiP = function (texto) {
+    if (!this.el || !this.el.console) return;
+    clearTimeout(this._pipAvisoTimer);
+    var aviso = this.el.console.querySelector('[data-role="pip-aviso"]');
+    if (!aviso) {
+      aviso = document.createElement('div');
+      aviso.dataset.role = 'pip-aviso';
+      aviso.setAttribute('role', 'status');
+      aviso.style.cssText = 'position:absolute;bottom:48px;left:8px;right:8px;z-index:70;background:#152338ee;color:#fff;padding:9px 12px;border-radius:7px;font-size:12px;line-height:1.4;pointer-events:none;overflow-wrap:anywhere';
+      this.el.console.appendChild(aviso);
+    }
+    aviso.textContent = texto;
+    this._pipAvisoTimer = setTimeout(function () { aviso.remove(); }, 10000);
+  };
+
   Monitor.prototype.alternarPiP = async function () {
     var v = this.media, modo = this.modoPiP(v);
-    if (!v || !modo || this._pipPendiente) return;
+    if (this._pipPendiente) return;
+    if (!v || !modo) { this.avisoPiP('Monitor flotante no disponible para este reproductor.'); return; }
     this._pipPendiente = true;
+    var cerrando = document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture' || !!this._pipVirtual;
     try {
       if (modo === 'document') await this.alternarPiPVirtual(v);
       else if (document.pictureInPictureElement === v) await document.exitPictureInPicture();
       else if (v.webkitPresentationMode === 'picture-in-picture') v.webkitSetPresentationMode('inline');
-      else if (modo === 'standard') await v.requestPictureInPicture();
-      else v.webkitSetPresentationMode('picture-in-picture');
-      // Si el usuario cambió de canal mientras se abría PiP, cerrar el video anterior.
+      else if (modo === 'standard') {
+        try { await v.requestPictureInPicture(); }
+        catch (error) {
+          if (this.media !== v) return;
+          if (typeof v.webkitSetPresentationMode === 'function' && typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture')) {
+            try { v.webkitSetPresentationMode('picture-in-picture'); }
+            catch (alternativo) { throw new Error((error.name || 'PiP') + ': ' + (error.message || '') + ' / Safari: ' + (alternativo.message || alternativo.name)); }
+          } else throw error;
+        }
+      } else v.webkitSetPresentationMode('picture-in-picture');
       if (this.media !== v && document.pictureInPictureElement === v) await document.exitPictureInPicture();
-    } catch (_) {
+      if (this.media === v && modo !== 'document') {
+        var self = this;
+        setTimeout(function () {
+          if (self.media !== v) return;
+          var activo = document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture';
+          if (activo === cerrando) self.avisoPiP('El navegador no confirmó ' + (cerrando ? 'el cierre' : 'la apertura') + ' del monitor flotante.');
+          self.pintarPiP();
+        }, 900);
+      }
+    } catch (error) {
       if (this.media === v) {
-        this.el.pip.title = 'El navegador no permitió abrir el monitor flotante';
-        // No alterar la reproducción ni el estado de la señal por un fallo de PiP.
+        console.warn('TVD PiP', error);
+        this.avisoPiP('Monitor flotante: ' + (error.name || 'Error') + ' · ' + (error.message || 'El navegador rechazó la solicitud.'));
       }
     } finally {
       this._pipPendiente = false;
