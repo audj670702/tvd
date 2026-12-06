@@ -299,6 +299,7 @@
 
   // PiP nativo: únicamente el video HLS existente; no se duplica la señal.
   Monitor.prototype.modoPiP = function (v) {
+    if (v && v.tagName === 'IFRAME') return window.top === window && window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === 'function' ? 'document' : '';
     if (!v || v.tagName !== 'VIDEO' || v.readyState < 1 || !v.videoWidth || v.disablePictureInPicture) return '';
     if (document.pictureInPictureEnabled && typeof v.requestPictureInPicture === 'function') return 'standard';
     try {
@@ -310,7 +311,7 @@
   Monitor.prototype.pintarPiP = function () {
     var b = this.el.pip, v = this.media;
     if (!b) return;
-    var activo = !!v && (document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture');
+    var activo = !!v && (document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture' || !!this._pipVirtual);
     var visible = activo || !!this.modoPiP(v);
     b.hidden = !visible;
     b.style.display = visible ? '' : 'none';
@@ -325,7 +326,8 @@
     if (!v || !modo || this._pipPendiente) return;
     this._pipPendiente = true;
     try {
-      if (document.pictureInPictureElement === v) await document.exitPictureInPicture();
+      if (modo === 'document') await this.alternarPiPVirtual(v);
+      else if (document.pictureInPictureElement === v) await document.exitPictureInPicture();
       else if (v.webkitPresentationMode === 'picture-in-picture') v.webkitSetPresentationMode('inline');
       else if (modo === 'standard') await v.requestPictureInPicture();
       else v.webkitSetPresentationMode('picture-in-picture');
@@ -342,7 +344,62 @@
     }
   };
 
+  // Prueba Document PiP: un solo iframe, con resincronización tras cada traslado.
+  Monitor.prototype.alternarPiPVirtual = async function (v) {
+    if (this._pipVirtual) { this._pipVirtual.close(); return; }
+    var self = this, canal = this.canales[this.idx];
+    var w = await window.documentPictureInPicture.requestWindow({width: 360, height: 300});
+    if (this.media !== v) { w.close(); return; }
+    this._pipVirtual = w;
+    var d = w.document;
+    d.title = 'TV Digital Internet';
+    var css = d.createElement('style');
+    css.textContent = 'body{margin:0;background:#152338;color:#edf4fc;font:12px system-ui,sans-serif;display:flex;flex-direction:column;height:100vh}header,footer{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;gap:8px}header{min-height:24px}main{flex:1;min-height:0;background:#071a33;display:flex;align-items:center;justify-content:center}iframe{width:100%;height:100%;border:0;display:block}button{background:transparent;color:inherit;border:0;border-radius:7px;cursor:pointer;padding:6px}button:hover{background:#ffffff20}button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}button.on{color:#ffce72}';
+    d.head.appendChild(css);
+    var h = d.createElement('header'), m = d.createElement('main'), foot = d.createElement('footer');
+    var label = d.createElement('strong'); label.textContent = 'CH ' + canal.numero + ' · ' + canal.nombre; h.appendChild(label);
+    var audio = d.createElement('button'); audio.type = 'button';
+    function sonido() { audio.innerHTML = self.muted ? ICON.muted : ICON.sound; audio.classList.toggle('on', !self.muted); audio.setAttribute('aria-label', self.muted ? 'Activar sonido' : 'Silenciar'); }
+    sonido(); audio.onclick = function () { self.alternarSonido(); sonido(); };
+    var regresar = d.createElement('button'); regresar.type = 'button'; regresar.textContent = 'Regresar al monitor'; regresar.onclick = function () { w.close(); };
+    foot.append(audio, regresar); d.body.append(h, m, foot);
+    w.addEventListener('message', function (e) {
+      if (!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(e.origin) || self.media !== v || e.source !== v.contentWindow) return;
+      if (self._onYtEstado) self._onYtEstado(e);
+      if (self._onYtMensaje) self._onYtMensaje(e);
+      sonido();
+    });
+    w.addEventListener('pagehide', function () {
+      if (self._pipVirtual !== w) return;
+      self._pipVirtual = null;
+      if (self.media === v) self.sintonizar(self.idx, false);
+      else self.pintarPiP();
+    }, {once:true});
+    // El cambio de documento puede recargar YouTube; se conserva el reloj de TVD.
+    var aviso = document.createElement('div'); aviso.className = 'tv-msg';
+    aviso.textContent = 'Reproducción en ventana flotante';
+    this.el.media.appendChild(aviso);
+    this.notificarAudiencia(false);
+    m.appendChild(v);
+    if (canal.programa) {
+      clearTimeout(this._programaT);
+      this.avanzarPrograma(canal);
+      v.addEventListener('load', function () {
+        if (self._pipVirtual === w && self.media === v) {
+          clearTimeout(self._programaT);
+          self.avanzarPrograma(canal);
+        }
+      }, {once:true});
+    }
+    this.pintarPiP();
+  };
+
   Monitor.prototype.limpiarMedia = function () {
+    if (this._pipVirtual) {
+      var flotante = this._pipVirtual;
+      this._pipVirtual = null;
+      try { flotante.close(); } catch (_) {}
+    }
     var anterior = this.media;
     if (anterior && anterior.tagName === 'VIDEO') {
       try {
@@ -480,6 +537,7 @@
     f.setAttribute('allowfullscreen', '');
     this.el.media.appendChild(f);
     this.media = f;
+    this.pintarPiP();
   };
 
   // Playlist del Panel TV: posición = (hora del servidor - origen del ciclo) mod duración total.
@@ -506,6 +564,7 @@
     this.vigilarReproduccion(f);
     this.el.media.appendChild(f);
     this.media = f;
+    this.pintarPiP();
     this.el.now.textContent = c.nombre + (v.titulo ? ' · ' + v.titulo : '');
     // Video no disponible: se espera su horario sin romper el reloj compartido.
     if (!this._onYtMensaje) {
@@ -657,6 +716,7 @@
       return;
     }
     var self = this;
+    if (this._pipVirtual) { this._pipVirtual.close(); return; }
     if (screen.requestFullscreen) {
       try {
         var result = screen.requestFullscreen();
