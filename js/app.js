@@ -109,6 +109,17 @@
   function pintarSesion() {
     var a=document.getElementById('sessionLink');a.textContent='TVD HUB';a.href=CFG.portalUrl;a.setAttribute('aria-label','Abrir portal TVD HUB');
   }
+  function pintarNavegacionMonitor() {
+    if (!soloMonitor) return;
+    var nav=document.getElementById('monitorNav'), portal=document.getElementById('monitorPortal'), app=document.getElementById('monitorApp');
+    portal.href=CFG.portalUrl;
+    app.hidden=!!contextoError || !contexto.eo;
+    if (!app.hidden) app.href=enlaceContexto(contexto.eo);
+    if (window.self !== window.top) {
+      [portal,app].forEach(function(a){a.target='_blank';a.rel='noopener noreferrer';});
+    }
+    nav.hidden=false;
+  }
   function pintarIdentidad() {
     var insignia=contexto.modo==='EO'?insigniaActual():null,nombre=insignia?insignia.nombre:nombreApp(),marca=document.querySelector('.wordmark');
     var urlLogo=(insignia&&insignia.logo)||(DATA.identidad&&DATA.identidad.logo)||'';
@@ -606,7 +617,7 @@
     try{var resultado=await window.TVD_REVISTA.cargar(CFG);var anterior=JSON.stringify([DATA.articulos,DATA.revistaError]);DATA.articulos=resultado.articulos;DATA.revistaError=resultado.error;if(anterior!==JSON.stringify([DATA.articulos,DATA.revistaError]))router();}
     finally{revistaEnCurso=false;}
   }
-  pintarBotonTema();pintarSesion();
+  pintarBotonTema();pintarSesion();pintarNavegacionMonitor();
   if (!soloMonitor) window.addEventListener('hashchange',router);
   router();consultarContexto();consultarRevista();
   setInterval(function(){consultarContexto();consultarRevista();},CFG.intervaloMs);
