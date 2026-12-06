@@ -1,6 +1,6 @@
 /* Solo la interfaz. Sin catálogos, permisos, datos EO ni contenido audiovisual. */
-const CACHE='tvd-app-v0.4.10';
-const SHELL=['./index.html','./css/app.css?v=0.4.10','./css/contexto.css?v=0.4.10','./js/config.js?v=0.4.10','./js/contexto.js?v=0.4.10','./js/store.js?v=0.4.10','./js/canales.js?v=0.4.10','./js/monitor.js?v=0.4.10','./js/install.js?v=0.4.10','./js/revista.js?v=0.4.10','./js/audiencia.js?v=0.4.10','./js/app.js?v=0.4.10','./manifest.webmanifest','./assets/icon.svg','./assets/tvd-logo-180-v1.png','./assets/tvd-logo-192-v1.png','./assets/tvd-logo-512-v1.png'];
+const CACHE='tvd-app-v0.4.9';
+const SHELL=['./index.html','./css/app.css?v=0.4.9','./css/contexto.css?v=0.4.9','./js/config.js?v=0.4.9','./js/contexto.js?v=0.4.9','./js/store.js?v=0.4.9','./js/canales.js?v=0.4.9','./js/monitor.js?v=0.4.9','./js/install.js?v=0.4.9','./js/revista.js?v=0.4.9','./js/audiencia.js?v=0.4.9','./js/app.js?v=0.4.9','./manifest.webmanifest','./assets/icon.svg','./assets/tvd-logo-180-v1.png','./assets/tvd-logo-192-v1.png','./assets/tvd-logo-512-v1.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('tvd-app-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

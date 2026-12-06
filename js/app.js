@@ -132,16 +132,7 @@
     var insignia=contexto.modo==='EO'?insigniaActual():null,nombre=insignia?insignia.nombre:nombreApp(),marca=document.querySelector('.wordmark');
     var urlLogo=(insignia&&insignia.logo)||(DATA.identidad&&DATA.identidad.logo)||'';
     document.title=nombre+' · TV Digital';marca.replaceChildren();
-    if (soloMonitor) {
-      marca.removeAttribute('href'); marca.setAttribute('role','heading'); marca.setAttribute('aria-level','1');
-      var appLogo=document.getElementById('monitorAppLogo'), appLink=document.getElementById('monitorApp');
-      var fallback='./assets/tvd-logo-192-v1.png';
-      var src=/^https:\/\//i.test(urlLogo)?urlLogo:fallback;
-      appLogo.onerror=function(){this.onerror=null;this.src=fallback;};
-      if(appLogo.getAttribute('src')!==src)appLogo.setAttribute('src',src);
-      appLink.setAttribute('aria-label','Abrir app de '+nombre);
-      appLink.title='Abrir app de '+nombre;
-    }
+    if (soloMonitor) { marca.removeAttribute('href'); marca.setAttribute('role','heading'); marca.setAttribute('aria-level','1'); }
     if(/^https:\/\//i.test(urlLogo)) {
       var logo=document.createElement('img');logo.className='context-logo';logo.alt='Logotipo de '+nombre;logo.src=urlLogo;logo.onerror=function(){this.remove();};marca.append(logo);
     }
