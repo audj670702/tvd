@@ -7,6 +7,9 @@
   var CFG = window.TVD_CONFIG;
   var soloMonitor = new URLSearchParams(location.search).get('monitor') === '1';
   var modoEmbed = soloMonitor && new URLSearchParams(location.search).get('embed') === '1';
+  var parametrosPiP = new URLSearchParams(location.search);
+  var canalPiP = soloMonitor && !modoEmbed && parametrosPiP.get('pip') === '1' ? parametrosPiP.get('ch') || '' : '';
+  function solicitarPiP() { return !!canalPiP && new URLSearchParams(location.search).get('pip') === '1'; }
   if (modoEmbed) document.documentElement.classList.add('tvd-embed');
   var contexto, contextoError='';
   try { contexto=window.TVD_CONTEXTO.resolver(location.search,CFG); } catch (_) { contexto={app:'TVD',modo:'EO',eo:''};contextoError='El enlace de esta empresa no es válido.'; }
@@ -186,6 +189,10 @@
     if(!empresas.length){var aviso=document.createElement('p');aviso.className='muted';aviso.textContent=errorCanales||!DATA.directorioDisponible?'Los canales no están disponibles en este momento.':filtro?'No hay canales con este criterio.':'Todavía no hay canales insignia disponibles.';lista.append(aviso);}
   }
   function canalInicial() {
+    if(solicitarPiP()) {
+      var elegido=DATA.canales.find(function(c){return c.codigo===canalPiP && c.tipo==='hls';});
+      if(elegido)return elegido.numero;
+    }
     if(contexto.modo!=='EO')return '';
     var preferido=STORE.getCanalPredeterminado();
     if(DATA.canales.some(function(c){return c.codigo===preferido;}))return '';
@@ -290,7 +297,8 @@
 
   function montarMonitor() {
     var mon = new window.CFCXMonitor(document.getElementById('monitor'), {
-      onAudiencia: audienciaDelMonitor, canales: DATA.canales, mostrarCanales: true, inicial:canalInicial()
+      onAudiencia: audienciaDelMonitor, canales: DATA.canales, mostrarCanales: true, inicial:canalInicial(),
+      confirmarPiP: solicitarPiP(), canalPiP: canalPiP
     });
     monitorActual = mon;
     limpieza.push(function () { if (monitorActual === mon) monitorActual = null; mon.destroy(); });
