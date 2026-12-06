@@ -13,7 +13,7 @@
   function enlace(){var u=new URL(location.pathname,location.origin),params=new URLSearchParams(location.search),eo=params.get('eo')||params.get('codigoEO');if(eo)u.searchParams.set('eo',eo);u.hash='/inicio';return u.href;}
   function manifest(){
     if(cuenta==='HUB')return; // El HUB conserva el manifiesto HTTPS estable del HTML.
-    var base=new URL('.',location.href),m={id:enlace().split('#')[0],name:nombre,short_name:nombre.slice(0,20),start_url:enlace(),scope:base.href,display:'standalone',background_color:'#0E0F13',theme_color:'#0E0F13',lang:'es-MX',icons:[192,512].map(function(n){return {src:new URL('assets/tvd-install-'+n+'-v3.png?v=0.4.17',base).href,sizes:n+'x'+n,type:'image/png',purpose:'any'};})};
+    var base=new URL('.',location.href),m={id:enlace().split('#')[0],name:nombre,short_name:nombre.slice(0,20),start_url:enlace(),scope:base.href,display:'standalone',background_color:'#0E0F13',theme_color:'#0E0F13',lang:'es-MX',icons:[192,512].map(function(n){return {src:new URL('assets/tvd-install-'+n+'-v3.png?v=0.4.18',base).href,sizes:n+'x'+n,type:'image/png',purpose:'any'};})};
     if(manifestUrl)URL.revokeObjectURL(manifestUrl);manifestUrl=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));document.querySelector('link[rel=manifest]').href=manifestUrl;
   }
   function guide(){
