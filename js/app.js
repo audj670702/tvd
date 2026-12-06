@@ -8,7 +8,6 @@
   var soloMonitor = new URLSearchParams(location.search).get('monitor') === '1';
   var contexto, contextoError='';
   try { contexto=window.TVD_CONTEXTO.resolver(location.search,CFG); } catch (_) { contexto={app:'TVD',modo:'EO',eo:''};contextoError='El enlace de esta empresa no es válido.'; }
-  if (soloMonitor && contexto.modo !== 'EO') contextoError='El enlace del monitor requiere una empresa válida.';
   if (soloMonitor) document.documentElement.classList.add('tvd-monitor-only');
   var versionEl = document.getElementById('appVersion');
   if (versionEl) versionEl.textContent = CFG.version || 'v0.1.0';
@@ -111,7 +110,7 @@
   }
   function pintarAccesoMonitor() {
     var acceso=document.getElementById('openMonitor');
-    if (soloMonitor || contextoError || contexto.modo!=='EO' || !contexto.eo) return;
+    if (soloMonitor || contextoError) return;
     var u=new URL(enlaceContexto(contexto.eo));
     u.searchParams.set('monitor','1');
     acceso.href=u.href;
@@ -122,7 +121,7 @@
     if (!soloMonitor) return;
     var nav=document.getElementById('monitorNav'), portal=document.getElementById('monitorPortal'), app=document.getElementById('monitorApp');
     portal.href=CFG.portalUrl;
-    app.hidden=!!contextoError || !contexto.eo;
+    app.hidden=!!contextoError;
     if (!app.hidden) app.href=enlaceContexto(contexto.eo);
     if (window.self !== window.top) {
       [portal,app].forEach(function(a){a.target='_blank';a.rel='noopener noreferrer';});
