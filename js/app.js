@@ -186,6 +186,9 @@
     if(!empresas.length){var aviso=document.createElement('p');aviso.className='muted';aviso.textContent=errorCanales||!DATA.directorioDisponible?'Los canales no están disponibles en este momento.':filtro?'No hay canales con este criterio.':'Todavía no hay canales insignia disponibles.';lista.append(aviso);}
   }
   function canalInicial() {
+    var solicitado=soloMonitor?String(new URLSearchParams(location.search).get('canal')||'').trim().toUpperCase():'';
+    var directo=/^CH\d{2,}$/.test(solicitado)?DATA.canales.find(function(c){return c.codigo===solicitado;}):null;
+    if(directo)return directo.numero;
     if(contexto.modo!=='EO')return '';
     var preferido=STORE.getCanalPredeterminado();
     if(DATA.canales.some(function(c){return c.codigo===preferido;}))return '';
