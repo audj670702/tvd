@@ -24,7 +24,7 @@
         logo:/^https:\/\//i.test(c.logo||'')?c.logo:'',
         tipo:tipo==='VPS'?'hls':'youtube',url:tipo==='VPS'&&/^https:\/\//i.test(url)?url:'',
         playlist:tipo==='VIRTUAL'&&/^[\w-]{8,}$/.test(playlist)?playlist:'',
-        programa:tipo==='VIRTUAL'?programaDe(c,desfase):null,espacio:c.espacio||null,esInsigniaEO:c.esInsigniaEO===true,
+        programacionPublica:c.programacionPublica===true,programa:tipo==='VIRTUAL'?programaDe(c,desfase):null,espacio:c.espacio||null,esInsigniaEO:c.esInsigniaEO===true,
         eo:c.eo&&typeof c.eo.nombre==='string'?{nombre:c.eo.nombre,codigoEO:c.eo.codigoEO}:null,
         relacion:c.relacion==='COMPARTIDO'?'COMPARTIDO':'PROPIO',orden:Number(c.orden)||Number(codigo.slice(2)) };
     }).filter(Boolean).sort(function(a,b){return a.orden-b.orden || a.codigo.localeCompare(b.codigo);});

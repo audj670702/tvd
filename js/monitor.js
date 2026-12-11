@@ -16,6 +16,7 @@
     sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
     full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
     pip: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg>',
+    schedule: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/></svg>',
     channels: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 2 4 4 4-4"/></svg>',
     down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'
@@ -125,10 +126,15 @@
         '<button type="button" class="tv-resume" data-act="resume" hidden>▶ Reproducir señal</button>' +
         '<div class="tv-controls">' +
           '<button type="button" class="tv-btn" data-act="sound" aria-label="Activar sonido">' + '<span data-role="sound-icon">' + ICON.muted + '</span><span>Audio</span></button>' +
+          '<button type="button" class="tv-btn" data-act="schedule" aria-expanded="false" hidden>' + ICON.schedule + '<span>Programación</span></button>' +
           selector +
           '<button type="button" class="tv-btn" data-act="pip" aria-label="Monitor flotante" aria-pressed="false" title="Monitor flotante" hidden style="display:none">' + ICON.pip + '<span>Monitor</span></button>' +
           '<button type="button" class="tv-btn" data-act="full" aria-label="Pantalla completa">' + ICON.full + '<span>Pantalla</span></button>' +
         '</div>' + menu +
+        '<section class="tv-schedule" data-role="schedule" aria-label="Programación del canal" hidden>' +
+          '<input type="search" aria-label="Buscar programa" placeholder="Buscar programa">' +
+          '<p role="status"></p><ul></ul>' +
+        '</section>' +
       '</div>';
 
     this.el = {
@@ -141,6 +147,8 @@
       now: this.root.querySelector('[data-role="now"]'),
       sound: this.root.querySelector('[data-act="sound"]'),
       soundIcon: this.root.querySelector('[data-role="sound-icon"]'),
+      scheduleButton: this.root.querySelector('[data-act="schedule"]'),
+      schedule: this.root.querySelector('[data-role="schedule"]'),
       pip: this.root.querySelector('[data-act="pip"]'),
       menu: this.root.querySelector('[data-role="options"]'),
       menuTrigger: this.root.querySelector('[data-act="channels"]'),
@@ -158,6 +166,7 @@
       if (!button || !self.root.contains(button)) return;
       var action = button.getAttribute('data-act');
       if (action === 'sound') self.alternarSonido();
+      else if (action === 'schedule') self.alternarProgramacion();
       else if (action === 'channels') self.alternarMenu();
       else if (action === 'close-menu') self.cerrarMenu();
       else if (action === 'pip') self.alternarPiP();
@@ -176,6 +185,9 @@
       }
     };
     this.root.addEventListener('click', this.onClick);
+    this.el.schedule.querySelector('input').addEventListener('input', function () {
+      self.pintarProgramacion();
+    });
     if (this.el.channelSearch) this.el.channelSearch.addEventListener('input', function () { self.pintarMenu(); });
     this.onDocumentPointer = function (event) {
       if (self.el.menu && !self.el.menu.hidden && !self.el.console.contains(event.target)) self.cerrarMenu();
@@ -458,10 +470,74 @@
     this.el.media.innerHTML = '<div class="tv-msg"><strong>' + esc(titulo) + '</strong><span>' + esc(detalle) + '</span></div>';
   };
 
+  Monitor.prototype.cerrarProgramacion = function () {
+    this._consultaProgramacion?.abort();
+    this._consultaProgramacion = null;
+    this._transmisiones = [];
+    this.el.schedule.hidden = true;
+    this.el.schedule.querySelector('input').value = '';
+    this.el.scheduleButton.setAttribute('aria-expanded', 'false');
+  };
+
+  Monitor.prototype.pintarProgramacion = function () {
+    var panel = this.el.schedule;
+    var filtro = textoFiltro(panel.querySelector('input').value);
+    var lista = panel.querySelector('ul');
+    var formato = new Intl.DateTimeFormat('es-MX', {
+      timeZone: 'America/Mexico_City', weekday: 'short', hour: 'numeric', minute: '2-digit'
+    });
+    var coincidencias = this._transmisiones.filter(function (evento) {
+      return textoFiltro(evento.titulo).includes(filtro) && Number.isFinite(Date.parse(evento.inicio));
+    });
+    lista.replaceChildren(...coincidencias.map(function (evento) {
+      var fila = document.createElement('li');
+      fila.textContent = formato.format(new Date(evento.inicio)) + ' · ' + evento.titulo;
+      return fila;
+    }));
+    panel.querySelector('[role="status"]').textContent = coincidencias.length
+      ? 'Hora del centro de México. La programación puede cambiar sin previo aviso.'
+      : 'No hay programas para mostrar.';
+  };
+
+  Monitor.prototype.alternarProgramacion = async function () {
+    var canal = this.canales[this.idx];
+    if (!this.el.schedule.hidden) { this.cerrarProgramacion(); return; }
+    if (!canal?.programacionPublica) return;
+    var consulta = new AbortController();
+    this._consultaProgramacion = consulta;
+    this._transmisiones = [];
+    var panel = this.el.schedule;
+    var estado = panel.querySelector('[role="status"]');
+    panel.querySelector('ul').replaceChildren();
+    panel.hidden = false;
+    this.el.scheduleButton.setAttribute('aria-expanded', 'true');
+    estado.textContent = 'Cargando programación…';
+    var url = new URL('tvdProgramacion', window.TVD_CONFIG.canalesPublicosUrl);
+    url.searchParams.set('canal', canal.codigo);
+    try {
+      var respuesta = await fetch(url, {signal: consulta.signal});
+      if (consulta.signal.aborted) return;
+      if (respuesta.status === 403 || respuesta.status === 404) {
+        this.cerrarProgramacion();
+        this.el.scheduleButton.hidden = true;
+        return;
+      }
+      if (!respuesta.ok) throw new Error('PROGRAMACION_NO_DISPONIBLE');
+      var datos = await respuesta.json();
+      if (consulta.signal.aborted) return;
+      this._transmisiones = Array.isArray(datos.transmisiones) ? datos.transmisiones : [];
+      this.pintarProgramacion();
+    } catch (error) {
+      if (!consulta.signal.aborted) estado.textContent = 'No se pudo consultar la programación.';
+    }
+  };
+
   Monitor.prototype.sintonizar = function (i, conEfecto) {
     var c = this.canales[i];
     if (!c) return;
     this.idx = i;
+    this.cerrarProgramacion();
+    this.el.scheduleButton.hidden = !c.programacionPublica;
     this._ultimoAjusteReloj = 0;
     this.cerrarMenu();
     this.limpiarMedia();
@@ -779,9 +855,12 @@
     if (nuevoIdx >= 0 && firmaCanal(actual) === firmaCanal(nuevos[nuevoIdx])) {
       this.canales = nuevos;
       this.idx = nuevoIdx;
+      if (!nuevos[nuevoIdx].programacionPublica) this.cerrarProgramacion();
+      this.el.scheduleButton.hidden = !nuevos[nuevoIdx].programacionPublica;
       this.pintarMenu();
       return;
     }
+    this.cerrarProgramacion();
     var codigoActual = actual && actual.codigo;
     this.limpiarMedia();
     this.cerrarPantallaCompleta();
@@ -797,6 +876,7 @@
   };
 
   Monitor.prototype.destroy = function () {
+    this.cerrarProgramacion();
     this.notificarAudiencia(false, true); this.onAudiencia = null;
     if (this._onYtMensaje) { window.removeEventListener('message', this._onYtMensaje); this._onYtMensaje = null; }
     if (this._onYtEstado) { window.removeEventListener('message', this._onYtEstado); this._onYtEstado = null; }

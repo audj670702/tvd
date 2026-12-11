@@ -614,3 +614,10 @@ body.cfcx-tv-fs .tv-fs-close { z-index: 10000; }
   .revista-home-feature h3 { font-size:22px; }
   .revista-home-feature p.muted { display:block; font-size:13px; }
 }
+
+.tv-controls .tv-btn[hidden], .tv-schedule[hidden] { display: none; }
+.tv-schedule { padding: 8px; color: #edf4fc; }
+.tv-schedule input { width: 100%; }
+.tv-schedule ul { max-height: 14rem; overflow: auto; margin: 0; padding-left: 1.25rem; }
+.tv-schedule li { padding-block: 4px; font-size: 12px; }
+.tv-schedule [role="status"] { margin: 6px 0; font-size: 11px; }
