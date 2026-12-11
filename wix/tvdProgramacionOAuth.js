@@ -1,12 +1,13 @@
 import { fetch } from 'wix-fetch';
 import { iniciarEstadoProgramacion, consumirEstadoProgramacion } from 'backend/tvdProgramacionOAuthEstado';
+import { resolverCalendarioProgramacion } from 'backend/tvdProgramacionCalendarioCuenta';
 import { agregarEmisionAlCalendario } from 'backend/tvdProgramacionCalendar';
 
 const PERMISO = 'https://www.googleapis.com/auth/calendar.app.created';
 const AUTORIZACION = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
 
-export function crearOAuthProgramacion({clientId, clientSecret, redirectUri, resolverCalendario}) {
+export function crearOAuthProgramacion({clientId, clientSecret, redirectUri, resolverCalendario = resolverCalendarioProgramacion}) {
   const retorno = new URL(redirectUri);
   if (!clientId || !clientSecret || retorno.protocol !== 'https:' || retorno.username
     || retorno.password || retorno.search || retorno.hash || typeof resolverCalendario !== 'function') {
