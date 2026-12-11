@@ -53,7 +53,7 @@ export function crearOAuthProgramacion({clientId, clientSecret, redirectUri, res
           invalid_grant: 'PROGRAMACION_OAUTH_CODIGO_RECHAZADO',
           redirect_uri_mismatch: 'PROGRAMACION_OAUTH_RETORNO_RECHAZADO'
         };
-        throw new Error(Object.hasOwn(motivos, rechazo?.error)
+        throw new Error(Object.prototype.hasOwnProperty.call(motivos, rechazo?.error)
           ? motivos[rechazo.error] : 'PROGRAMACION_OAUTH_CANJE_FALLIDO');
       }
       const token = await respuesta.json();
