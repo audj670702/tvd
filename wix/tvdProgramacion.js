@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'crypto';
 import wixData from 'wix-data';
 import { orders } from 'wix-pricing-plans.v2';
 import { elevate } from 'wix-auth';
@@ -12,6 +13,9 @@ import { proyectarProgramacion } from 'backend/tvdProgramacionProyeccion';
 export const PLAN_PROGRAMACION = '630d135e-4d32-41aa-8e87-a5f7059d2d20';
 const CONFIG = 'TVD_ProgramacionConfig';
 const SUSCRIPCIONES = 'TVD_ProgramacionSuscripciones';
+const INTENCIONES = 'TVD_ProgramacionCompras';
+const ESCRITURA = {suppressAuth: true};
+const VENTANA_COMPRA = 24 * 60 * 60 * 1000;
 const listarOrdenes = elevate(orders.managementListOrders);
 const headers = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store'};
 
@@ -31,22 +35,95 @@ export async function programacionVigente(eo) {
     if (!porComprador.has(enlace.buyerMemberId)) porComprador.set(enlace.buyerMemberId, new Set());
     porComprador.get(enlace.buyerMemberId).add(enlace._id);
   }
-  const ahora = Date.now();
   for (const [memberId, ids] of porComprador) {
-    for (let offset = 0; ; offset += 50) {
-      const respuesta = await listarOrdenes({
-        buyerIds: [memberId], planIds: [PLAN_PROGRAMACION], fieldSet: 'FULL', limit: 50, offset
-      });
-      if (!Array.isArray(respuesta.orders)) throw new Error('PROGRAMACION_VIGENCIA_NO_VERIFICADA');
-      if (respuesta.orders.some(orden => ids.has(orden._id || orden.id)
-        && orden.buyer?.memberId === memberId && orden.planId === PLAN_PROGRAMACION
-        && orden.status === 'ACTIVE'
-        && (!orden.startDate || Date.parse(orden.startDate) <= ahora)
-        && (!orden.endDate || Date.parse(orden.endDate) > ahora))) return true;
-      if (respuesta.orders.length < 50) break;
-    }
+    if ((await ordenesActivas(memberId)).some(orden => ids.has(orden._id || orden.id))) return true;
   }
   return false;
+}
+
+async function ordenesActivas(memberId) {
+  const ahora = Date.now();
+  const ordenes = [];
+  for (let offset = 0; offset < 10000; offset += 50) {
+    const respuesta = await listarOrdenes({
+      buyerIds: [memberId], planIds: [PLAN_PROGRAMACION], fieldSet: 'FULL', limit: 50, offset
+    });
+    if (!Array.isArray(respuesta.orders)) throw new Error('PROGRAMACION_VIGENCIA_NO_VERIFICADA');
+    ordenes.push(...respuesta.orders.filter(orden => orden.buyer?.memberId === memberId
+      && orden.planId === PLAN_PROGRAMACION && orden.status === 'ACTIVE'
+      && (!orden.startDate || Date.parse(orden.startDate) <= ahora)
+      && (!orden.endDate || Date.parse(orden.endDate) > ahora)));
+    if (respuesta.orders.length < 50) return ordenes;
+  }
+  throw new Error('PROGRAMACION_VIGENCIA_NO_VERIFICADA');
+}
+
+function hash(valor) {
+  return createHash('sha256').update(valor).digest('hex');
+}
+
+async function registro(coleccion, id) {
+  const resultado = await wixData.query(coleccion).eq('_id', id).limit(1).find(OPC);
+  return resultado.items[0];
+}
+
+function comprador(cuenta) {
+  if (cuenta.rol !== 'ADM_PRINCIPAL' || !cuenta.vigente || !cuenta.admin?.memberId) {
+    throw new Error('PROGRAMACION_NO_AUTORIZADA');
+  }
+  return cuenta.admin.memberId;
+}
+
+// Ambos métodos requieren la cuenta resuelta en el backend mediante la sesión Wix.
+export async function prepararCompraProgramacion(cuenta) {
+  const memberId = comprador(cuenta);
+  if ((await ordenesActivas(memberId)).length || await programacionVigente(cuenta.eo)) {
+    throw new Error('PROGRAMACION_YA_CONTRATADA');
+  }
+  const actual = await registro(INTENCIONES, memberId);
+  const ahora = Date.now();
+  if (actual && Date.parse(actual.vence) > ahora && actual.eoId !== cuenta.eo._id) {
+    throw new Error('PROGRAMACION_COMPRA_EN_OTRA_CUENTA');
+  }
+  const token = randomBytes(32).toString('hex');
+  await wixData.save(INTENCIONES, {
+    _id: memberId, eoId: cuenta.eo._id, tokenHash: hash(token),
+    desde: new Date(ahora), vence: new Date(ahora + VENTANA_COMPRA)
+  }, ESCRITURA);
+  return {planId: PLAN_PROGRAMACION, token};
+}
+
+export async function vincularCompraProgramacion(cuenta, datos) {
+  const memberId = comprador(cuenta);
+  const {orderId, token} = datos || {};
+  if (typeof orderId !== 'string' || !/^[a-f0-9-]{36}$/i.test(orderId)
+    || typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
+    throw new Error('PROGRAMACION_COMPRA_INVALIDA');
+  }
+  const previo = await registro(SUSCRIPCIONES, orderId);
+  if (previo) {
+    if (previo.eoId !== cuenta.eo._id || previo.buyerMemberId !== memberId) {
+      throw new Error('PROGRAMACION_ORDEN_YA_VINCULADA');
+    }
+    return {vigente: await programacionVigente(cuenta.eo)};
+  }
+  const intento = await registro(INTENCIONES, memberId);
+  if (!intento || intento.eoId !== cuenta.eo._id || intento.tokenHash !== hash(token)
+    || !(Date.parse(intento.vence) > Date.now())) throw new Error('PROGRAMACION_COMPRA_VENCIDA');
+
+  const orden = (await ordenesActivas(memberId)).find(item => (item._id || item.id) === orderId);
+  if (!orden || !(Date.parse(orden._createdDate || orden.createdDate) >= Date.parse(intento.desde) - 60000)) {
+    throw new Error('PROGRAMACION_COMPRA_PENDIENTE');
+  }
+  try {
+    await wixData.insert(SUSCRIPCIONES, {
+      _id: orderId, eoId: cuenta.eo._id, buyerMemberId: memberId, planId: PLAN_PROGRAMACION
+    }, ESCRITURA);
+  } catch (error) {
+    const enlace = await registro(SUSCRIPCIONES, orderId);
+    if (!enlace || enlace.eoId !== cuenta.eo._id || enlace.buyerMemberId !== memberId) throw error;
+  }
+  return {vigente: await programacionVigente(cuenta.eo)};
 }
 
 export async function programacionPublicaHabilitada(canal) {
