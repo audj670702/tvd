@@ -154,13 +154,14 @@ export async function post_tvdAvisoConexion(request) {
     if (solicitud.accion === 'completar') {
       if (!HEX.test(solicitud.prueba || '')) return responderConexion(400, {});
       const flujo = await flujoGoogle();
-      const resultado = await flujo.completar({state: solicitud.estado, code: solicitud.codigo}, solicitud.prueba);
+      const resultado = await flujo.completar({state: solicitud.estado, code: solicitud.codigo, error: undefined}, solicitud.prueba);
+      if (!resultado.conexion) return responderConexion(400, {});
       const clave = randomBytes(32).toString('hex');
       await wixData.insert(CONEXIONES, {
         _id: idConexion(clave), ...resultado.conexion,
         vence: new Date(Date.now() + resultado.segundos * 1000)
       }, ESCRITURA);
-      return responderConexion(200, {conectado: true, id: resultado.id, sesion: clave});
+      return responderConexion(200, {conectado: true, id: 'id' in resultado ? resultado.id : undefined, sesion: clave});
     }
     const conexion = await buscarConexion(request, solicitud.sesion);
     if (solicitud.accion === 'estado') {
