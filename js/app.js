@@ -306,15 +306,28 @@
         clearInterval(cierre);
         clearTimeout(vence);
       }
+      function confirmar(id) {
+        terminar();
+        ventana.close();
+        if (id === 'tvd' + solicitud.ocurrenciaId) resolver({id: id});
+        else rechazar(new Error('AVISO_NO_CONFIRMADO'));
+      }
       function recibir(evento) {
         if (evento.source !== ventana || evento.origin !== url.origin || evento.data?.tipo !== 'tvd-aviso') return;
-        terminar();
-        if (evento.data.id === 'tvd' + solicitud.ocurrenciaId) resolver({id: evento.data.id});
-        else rechazar(new Error('AVISO_NO_CONFIRMADO'));
+        confirmar(evento.data.id);
       }
       window.addEventListener('message', recibir);
       var cierre = setInterval(function () {
-        if (!ventana.closed) return;
+        if (!ventana.closed) {
+          try {
+            var retorno = ventana.location;
+            if (retorno.origin === location.origin && retorno.pathname === '/aviso-retorno.html') {
+              var resultado = new URLSearchParams(retorno.hash.slice(1));
+              confirmar(resultado.get('resultado') === 'guardado' ? resultado.get('id') : null);
+            }
+          } catch (_) { /* Google y Wix están en otro origen durante la autorización. */ }
+          return;
+        }
         terminar();
         rechazar(new Error('AVISO_VENTANA_CERRADA'));
       }, 1000);

@@ -133,13 +133,19 @@
           '<button type="button" class="tv-btn" data-act="pip" aria-label="Monitor flotante" aria-pressed="false" title="Monitor flotante" hidden style="display:none">' + ICON.pip + '<span>Monitor</span></button>' +
           '<button type="button" class="tv-btn" data-act="full" aria-label="Pantalla completa">' + ICON.full + '<span>Pantalla</span></button>' +
         '</div>' + menu +
-        '<section class="tv-schedule" data-role="schedule" aria-label="Programación del canal" hidden>' +
-          '<input type="search" aria-label="Buscar programa" placeholder="Buscar programa">' +
+      '</div>' +
+      '<dialog class="tv-schedule" data-role="schedule" aria-labelledby="tv-schedule-title">' +
+        '<header class="tv-schedule-header"><div><h2 id="tv-schedule-title">Programación</h2>' +
+          '<p data-role="schedule-channel"></p></div>' +
+          '<button type="button" data-act="close-schedule" aria-label="Cerrar programación">' + ICON.close + '</button></header>' +
+        '<div class="tv-schedule-filters"><input type="search" aria-label="Buscar programa o emisión" placeholder="Buscar programa o emisión">' +
           '<button type="button" data-act="clear-schedule" hidden aria-label="Limpiar búsqueda">×</button>' +
-          '<select aria-label="Fecha de transmisión"></select>' +
-          '<p role="status"></p><ul></ul><p data-role="aviso-estado" aria-live="polite"></p>' +
-        '</section>' +
-      '</div>';
+          '<select aria-label="Fecha de transmisión" hidden></select></div>' +
+        '<div class="tv-schedule-scroll"><table aria-label="Horario de programación">' +
+          '<thead><tr><th scope="col">Hora</th><th scope="col">Programa</th><th scope="col">Título de la emisión</th><th scope="col" aria-label="Calendario">' + ICON.schedule + '</th></tr></thead>' +
+          '<tbody></tbody></table></div>' +
+        '<footer><p role="status"></p><p data-role="aviso-estado" aria-live="polite"></p></footer>' +
+      '</dialog>';
 
     this.el = {
       console: this.root.querySelector('[data-role="console"]'),
@@ -171,6 +177,7 @@
       var action = button.getAttribute('data-act');
       if (action === 'sound') self.alternarSonido();
       else if (action === 'schedule') self.alternarProgramacion();
+      else if (action === 'close-schedule') self.cerrarProgramacion(true);
       else if (action === 'clear-schedule') {
         var buscador = self.el.schedule.querySelector('input');
         buscador.value = '';
@@ -195,6 +202,16 @@
       }
     };
     this.root.addEventListener('click', this.onClick);
+    this.el.schedule.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      self.cerrarProgramacion(true);
+    });
+    this.el.schedule.addEventListener('click', function (event) {
+      if (event.target !== self.el.schedule) return;
+      var rect = self.el.schedule.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right
+        || event.clientY < rect.top || event.clientY > rect.bottom) self.cerrarProgramacion(true);
+    });
     this.el.schedule.querySelector('input').addEventListener('input', function () {
       self.pintarProgramacion();
     });
@@ -483,11 +500,12 @@
     this.el.media.innerHTML = '<div class="tv-msg"><strong>' + esc(titulo) + '</strong><span>' + esc(detalle) + '</span></div>';
   };
 
-  Monitor.prototype.cerrarProgramacion = function () {
+  Monitor.prototype.cerrarProgramacion = function (devolverFoco) {
     this._consultaProgramacion?.abort();
     this._consultaProgramacion = null;
     this._transmisiones = [];
-    this.el.schedule.hidden = true;
+    if (this.el.schedule.open) this.el.schedule.close();
+    if (devolverFoco) this.el.scheduleButton.focus({preventScroll: true});
     this.el.schedule.querySelector('input').value = '';
     this.el.schedule.querySelector('[data-role="aviso-estado"]').textContent = '';
     this.el.scheduleButton.setAttribute('aria-expanded', 'false');
@@ -501,17 +519,34 @@
     timeZone: zonaProgramacion, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   });
 
+  function etiquetaEmision(valor) {
+    return String(valor || '').replace(/(?:https?:\/\/|www\.)\S+|\b[\w.-]+\.(?:com|mx|org|net|tv|be|io|info)(?:\/\S*)?/gi, '').trim();
+  }
+
+  function nombresEmision(evento) {
+    if (evento.programa) return [etiquetaEmision(evento.programa) || 'Programa', etiquetaEmision(evento.tituloEmision)];
+    var titulo = String(evento.titulo || '');
+    var corte = titulo.lastIndexOf(' - ');
+    if (corte >= 0) return [etiquetaEmision(titulo.slice(corte + 3)) || 'Programa', etiquetaEmision(titulo.slice(0, corte))];
+    return [etiquetaEmision(titulo) || 'Programa', ''];
+  }
+
   Monitor.prototype.pintarProgramacion = function () {
     var panel = this.el.schedule;
     var filtro = textoFiltro(panel.querySelector('input').value);
     var selector = panel.querySelector('select');
     var seleccion = selector.value;
     var porFecha = new Map();
+    var coincidencias = [];
     for (var evento of this._transmisiones) {
-      if (!Number.isFinite(Date.parse(evento.inicio))) continue;
-      var fecha = fechaProgramacion.format(new Date(evento.inicio));
+      var inicio = new Date(evento.inicio);
+      if (!Number.isFinite(inicio.getTime())) continue;
+      var nombres = nombresEmision(evento);
+      var fecha = fechaProgramacion.format(inicio);
+      var fila = {evento: evento, inicio: inicio, nombres: nombres, fecha: fecha};
       if (!porFecha.has(fecha)) porFecha.set(fecha, []);
-      porFecha.get(fecha).push(evento);
+      porFecha.get(fecha).push(fila);
+      if (filtro && textoFiltro(nombres.join(' ')).includes(filtro)) coincidencias.push(fila);
     }
 
     selector.replaceChildren();
@@ -520,48 +555,35 @@
     selector.hidden = !!filtro || !porFecha.size;
     panel.querySelector('[data-act="clear-schedule"]').hidden = !filtro;
 
+    var filas = filtro ? coincidencias : porFecha.get(selector.value) || [];
     var fragmento = document.createDocumentFragment();
-    var monitor = this;
-    function filaHora(evento, mostrarFecha) {
-      var fila = document.createElement('li');
-      var inicio = new Date(evento.inicio);
-      fila.textContent = mostrarFecha
-        ? fechaProgramacion.format(inicio) + ' · ' + horaProgramacion.format(inicio)
-        : horaProgramacion.format(inicio) + ' · ' + evento.titulo;
-      if (monitor.avisarEmision && evento.ocurrenciaId && inicio.getTime() > Date.now()) {
-        fila.append(monitor.crearControlAviso(evento));
+    for (var dato of filas) {
+      var renglon = document.createElement('tr');
+      var hora = renglon.insertCell();
+      var tiempo = document.createElement('time');
+      tiempo.dateTime = dato.evento.inicio;
+      tiempo.textContent = horaProgramacion.format(dato.inicio);
+      hora.append(tiempo);
+      if (filtro) {
+        var dia = document.createElement('small');
+        dia.textContent = dato.fecha;
+        hora.append(dia);
       }
-      return fila;
+      renglon.insertCell().textContent = dato.nombres[0];
+      renglon.insertCell().textContent = dato.nombres[1];
+      var aviso = renglon.insertCell();
+      if (this.avisarEmision && dato.evento.ocurrenciaId && dato.inicio.getTime() > Date.now()) {
+        aviso.append(this.crearControlAviso(dato.evento, dato.nombres[0]));
+      }
+      fragmento.append(renglon);
     }
-    if (filtro) {
-      var grupos = new Map();
-      for (var evento of this._transmisiones) {
-        if (!Number.isFinite(Date.parse(evento.inicio)) || !textoFiltro(evento.titulo).includes(filtro)) continue;
-        if (!grupos.has(evento.contenidoId)) grupos.set(evento.contenidoId, []);
-        grupos.get(evento.contenidoId).push(evento);
-      }
-      for (var repeticiones of grupos.values()) {
-        var fila = document.createElement('li');
-        var detalle = document.createElement('details');
-        var titulo = document.createElement('summary');
-        var horarios = document.createElement('ul');
-        titulo.textContent = repeticiones[0].titulo + ' (' + repeticiones.length + ')';
-        for (var evento of repeticiones) horarios.append(filaHora(evento, true));
-        detalle.append(titulo, horarios);
-        fila.append(detalle);
-        fragmento.append(fila);
-      }
-    } else {
-      for (var evento of porFecha.get(selector.value) || []) fragmento.append(filaHora(evento, false));
-    }
-    var tieneResultados = fragmento.hasChildNodes();
-    panel.querySelector('ul').replaceChildren(fragmento);
-    panel.querySelector('[role="status"]').textContent = tieneResultados
-      ? 'Hora del centro de México. La programación puede cambiar sin previo aviso.'
+    panel.querySelector('tbody').replaceChildren(fragmento);
+    panel.querySelector('[role="status"]').textContent = filas.length
+      ? 'Hora del centro de México · Programación sujeta a cambios.'
       : 'No hay programas para mostrar.';
   };
 
-  Monitor.prototype.crearControlAviso = function (evento) {
+  Monitor.prototype.crearControlAviso = function (evento, programa) {
     var monitor = this;
     var canal = this.canales[this.idx];
     var panel = this.el.schedule;
@@ -569,9 +591,14 @@
     var boton = document.createElement('button');
     boton.type = 'button';
     boton.className = 'tv-schedule-alert';
+    boton.innerHTML = ICON.schedule;
+    function etiqueta(texto) {
+      boton.setAttribute('aria-label', texto + ' · ' + programa);
+      boton.title = texto;
+    }
 
     function confirmar() {
-      boton.textContent = 'Aviso agregado';
+      etiqueta('Aviso agregado');
       boton.classList.add('is-saved');
       boton.disabled = true;
     }
@@ -581,10 +608,10 @@
       return boton;
     }
 
-    boton.textContent = 'Avisarme';
+    etiqueta('Avisarme');
     boton.addEventListener('click', async function () {
       boton.disabled = true;
-      boton.textContent = 'Guardando…';
+      etiqueta('Guardando…');
       try {
         var aviso = await monitor.avisarEmision({
           codigo: canal.codigo,
@@ -598,7 +625,7 @@
         if (boton.isConnected) estado.textContent = 'Aviso agregado a Google Calendar.';
       } catch {
         boton.disabled = false;
-        boton.textContent = 'Avisarme';
+        etiqueta('Avisarme');
         if (boton.isConnected) estado.textContent = 'No se pudo agregar el aviso. Vuelve a intentarlo.';
       }
     });
@@ -607,17 +634,30 @@
 
   Monitor.prototype.alternarProgramacion = async function () {
     var canal = this.canales[this.idx];
-    if (!this.el.schedule.hidden) { this.cerrarProgramacion(); return; }
+    if (this.el.schedule.open) { this.cerrarProgramacion(true); return; }
     if (!canal?.programacionPublica) return;
     var consulta = new AbortController();
     this._consultaProgramacion = consulta;
     this._transmisiones = [];
     var panel = this.el.schedule;
     var estado = panel.querySelector('[role="status"]');
-    panel.querySelector('ul').replaceChildren();
+    panel.querySelector('tbody').replaceChildren();
     panel.querySelector('select').hidden = true;
     panel.querySelector('[data-act="clear-schedule"]').hidden = true;
-    panel.hidden = false;
+    this.cerrarMenu();
+    panel.querySelector('[data-role="schedule-channel"]').textContent = canal.nombre;
+    var ancla = this.el.scheduleButton.getBoundingClientRect();
+    var ancho = Math.min(540, window.innerWidth - 16);
+    var debajo = window.innerHeight - ancla.bottom - 16;
+    var arriba = ancla.top - 16;
+    var sobre = debajo < 300 && arriba > debajo;
+    var espacio = sobre ? arriba : debajo;
+    panel.style.width = ancho + 'px';
+    panel.style.left = Math.max(8, Math.min(ancla.left, window.innerWidth - ancho - 8)) + 'px';
+    panel.style.maxHeight = (espacio >= 160 ? Math.min(420, espacio) : window.innerHeight - 16) + 'px';
+    panel.style.top = espacio < 160 ? '8px' : sobre ? 'auto' : (ancla.bottom + 8) + 'px';
+    panel.style.bottom = espacio >= 160 && sobre ? (window.innerHeight - ancla.top + 8) + 'px' : 'auto';
+    panel.showModal();
     this.el.scheduleButton.setAttribute('aria-expanded', 'true');
     estado.textContent = 'Cargando programación…';
     var url = new URL('tvdProgramacion', window.TVD_CONFIG.canalesPublicosUrl);

@@ -615,17 +615,37 @@ body.cfcx-tv-fs .tv-fs-close { z-index: 10000; }
   .revista-home-feature p.muted { display:block; font-size:13px; }
 }
 
-.tv-controls .tv-btn[hidden], .tv-schedule[hidden] { display: none; }
-.tv-schedule { padding: 8px; color: #edf4fc; }
-.tv-schedule input { width: 100%; }
-.tv-schedule ul { max-height: 14rem; overflow: auto; margin: 0; padding-left: 1.25rem; }
-.tv-schedule li { padding-block: 4px; font-size: 12px; }
-.tv-schedule [role="status"] { margin: 6px 0; font-size: 11px; }
+.tv-controls .tv-btn[hidden] { display: none; }
+.tv-schedule {
+  position: fixed; inset: auto; margin: 0; padding: 0; box-sizing: border-box;
+  color: #17344e; background: #fff; border: 1px solid #d5e1ed; border-radius: 12px;
+  box-shadow: 0 14px 42px #132b4d40; font: 13px/1.35 system-ui, sans-serif;
+}
+.tv-schedule[open] { display: flex; flex-direction: column; }
+.tv-schedule::backdrop { background: transparent; }
+.tv-schedule-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #f0f6fc; }
+.tv-schedule-header h2 { font-size: 15px; margin: 0; color: #123f66; }
+.tv-schedule-header p { font-size: 11px; margin: 2px 0 0; color: #4c6680; }
+.tv-schedule-filters { display: flex; gap: 5px; padding: 7px 10px; flex-wrap: wrap; }
+.tv-schedule-filters input,.tv-schedule-filters select { min-width: 0; color: inherit; font: inherit; padding: 5px; border: 1px solid #ccd9e7; border-radius: 6px; background: white; }
+.tv-schedule-filters input { flex: 1 1 130px; }
+.tv-schedule-filters select { max-width: 100%; }
 .tv-schedule [hidden] { display: none; }
-.tv-schedule input { width: auto; max-width: calc(100% - 40px); }
-.tv-schedule select { display: block; max-width: 100%; margin-top: 6px; }
-.tv-schedule select[hidden] { display: none; }
-.tv-schedule summary { cursor: pointer; }
-.tv-schedule details ul { max-height: none; }
-.tv-schedule-alert { margin-inline-start: 8px; }
-.tv-schedule-alert.is-saved { background: #137333; color: white; }
+.tv-schedule-scroll { overflow: auto; min-height: 0; }
+.tv-schedule table { border-collapse: collapse; width: 100%; table-layout: fixed; text-align: left; }
+.tv-schedule th { position: sticky; top: 0; background: #edf3f9; color: #335573; font-size: 10px; }
+.tv-schedule th,.tv-schedule td { padding: 6px; border-bottom: 1px solid #e6edf5; vertical-align: middle; overflow-wrap: anywhere; }
+.tv-schedule td { font-size: 11px; }
+.tv-schedule td:nth-child(2) { font-weight: 650; }
+.tv-schedule th:first-child { width: 60px; }
+.tv-schedule td:first-child { color: #617588; font-variant-numeric: tabular-nums; }
+.tv-schedule td:first-child small { display: block; }
+.tv-schedule th:last-child,.tv-schedule td:last-child { width: 42px; text-align: center; }
+.tv-schedule footer { padding: 6px 10px; color: #556d84; font-size: 10px; }
+.tv-schedule footer p { margin: 0; }
+.tv-schedule footer p:empty { display: none; }
+.tv-schedule button { cursor: pointer; color: #385875; border: 0; border-radius: 6px; background: #edf2f7; }
+.tv-schedule button:focus-visible { outline: 2px solid #1764a3; outline-offset: 2px; }
+.tv-schedule svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: middle; }
+.tv-schedule-alert,.tv-schedule-header button { width: 30px; height: 30px; }
+.tv-schedule-alert.is-saved { background: #def2e5; color: #137333; opacity: 1; }

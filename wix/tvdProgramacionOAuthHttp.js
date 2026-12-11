@@ -33,24 +33,18 @@ function leerSesion(request, estado) {
 }
 
 function terminar(resultado, estado) {
-  const nonce = randomBytes(18).toString('base64');
-  const mensaje = JSON.stringify({tipo: 'tvd-aviso', ...resultado}).replace(/</g, '\\u003c');
+  const destino = new URL('/aviso-retorno.html', ORIGEN_MONITOR);
+  destino.hash = new URLSearchParams({
+    resultado: resultado.id ? 'guardado' : resultado.cancelado ? 'cancelado' : 'error',
+    ...(resultado.id ? {id: resultado.id} : {})
+  }).toString();
   const headers = {
-    'Content-Type': 'text/html; charset=utf-8',
+    Location: destino.href,
     'Cache-Control': 'no-store',
-    'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'none'; script-src 'nonce-" + nonce + "'; frame-ancestors 'none'"
+    'Referrer-Policy': 'no-referrer'
   };
   if (HEX.test(estado || '')) headers['Set-Cookie'] = cookie(estado, '', 0);
-  const texto = resultado.id ? 'Aviso agregado a Google Calendar.' : 'No se agregó el aviso.';
-  return response({
-    status: 200,
-    headers,
-    body: '<!doctype html><html lang="es"><meta charset="utf-8"><title>TV Digital</title><p>'
-      + texto + '</p><script nonce="' + nonce + '">'
-      + 'if(window.opener){window.opener.postMessage(' + mensaje + ','
-      + JSON.stringify(ORIGEN_MONITOR) + ');window.close();}</script></html>'
-  });
+  return response({status: 303, headers});
 }
 
 export async function get_tvdAvisoInicio(request) {
