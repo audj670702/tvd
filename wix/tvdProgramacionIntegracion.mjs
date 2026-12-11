@@ -38,3 +38,14 @@ export function integrarHttpProgramacion(codigo) {
     + codigo.trimEnd()
     + '\n\nexport function get_tvdProgramacion(request) {\n  return programacionPublica(request);\n}\n';
 }
+
+export function integrarHttpAvisos(codigo) {
+  if (!/export\s+function\s+get_tvdProgramacion\b/.test(codigo)
+    || /\bget_tvdAviso(?:Inicio|Retorno)\b/.test(codigo)) {
+    throw new Error('El archivo HTTP no coincide con el contrato de Avisarme.');
+  }
+  return "import { get_tvdAvisoInicio as avisoInicio, get_tvdAvisoRetorno as avisoRetorno } from 'backend/tvdProgramacionOAuthHttp';\n"
+    + codigo.trimEnd()
+    + '\n\nexport function get_tvdAvisoInicio(request) { return avisoInicio(request); }'
+    + '\nexport function get_tvdAvisoRetorno(request) { return avisoRetorno(request); }\n';
+}

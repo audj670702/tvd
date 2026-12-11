@@ -291,8 +291,44 @@
     return url ? 'href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"' : 'href="#/revista"';
   }
 
+  function avisarEmisionEnGoogle(solicitud) {
+    var base = window.TVD_CONFIG.avisosInicioUrl;
+    var url = new URL(base);
+    url.searchParams.set('canal', solicitud.codigo);
+    url.searchParams.set('ocurrencia', solicitud.ocurrenciaId);
+    var contexto = window.TVD_CONTEXTO.resolver(location.search, window.TVD_CONFIG);
+    if (contexto.eo) url.searchParams.set('eo', contexto.eo);
+    var ventana = window.open(url.href, '_blank', 'popup,width=520,height=660');
+    if (!ventana) return Promise.reject(new Error('AVISO_VENTANA_BLOQUEADA'));
+    return new Promise(function (resolver, rechazar) {
+      function terminar() {
+        window.removeEventListener('message', recibir);
+        clearInterval(cierre);
+        clearTimeout(vence);
+      }
+      function recibir(evento) {
+        if (evento.source !== ventana || evento.origin !== url.origin || evento.data?.tipo !== 'tvd-aviso') return;
+        terminar();
+        if (evento.data.id === 'tvd' + solicitud.ocurrenciaId) resolver({id: evento.data.id});
+        else rechazar(new Error('AVISO_NO_CONFIRMADO'));
+      }
+      window.addEventListener('message', recibir);
+      var cierre = setInterval(function () {
+        if (!ventana.closed) return;
+        terminar();
+        rechazar(new Error('AVISO_VENTANA_CERRADA'));
+      }, 1000);
+      var vence = setTimeout(function () {
+        terminar();
+        ventana.close();
+        rechazar(new Error('AVISO_AUTORIZACION_VENCIDA'));
+      }, 600000);
+    });
+  }
+
   function montarMonitor() {
     var mon = new window.CFCXMonitor(document.getElementById('monitor'), {
+      avisarEmision: window.TVD_CONFIG.avisosInicioUrl ? avisarEmisionEnGoogle : null,
       onAudiencia: audienciaDelMonitor, canales: DATA.canales, mostrarCanales: true, inicial:canalInicial()
     });
     monitorActual = mon;
@@ -393,6 +429,7 @@
         '<button type="button" class="btn ghost block" style="margin-top:12px" id="comparte">Comparte con TVD</button></div></section>';
 
     var mon = new window.CFCXMonitor(document.getElementById('monitor'), {
+      avisarEmision: window.TVD_CONFIG.avisosInicioUrl ? avisarEmisionEnGoogle : null,
       onAudiencia: audienciaDelMonitor, canales: canalEspacio ? DATA.canales : [], inicial: canalEspacio ? canalEspacio.numero : '', mostrarCanales: false
     });
     monitorActual = mon;
