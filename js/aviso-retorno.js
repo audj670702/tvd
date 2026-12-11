@@ -5,6 +5,13 @@
   var regreso;
   try { regreso = new URL(ruta, location.origin); } catch (_) { return; }
   if (regreso.origin !== location.origin || !['/', '/index.html'].includes(regreso.pathname)) return;
+  var intento = regreso.searchParams.get('tvdAvisoIntento');
+  regreso.searchParams.delete('tvdAvisoIntento');
+  if (intento && typeof BroadcastChannel === 'function') {
+    var canal = new BroadcastChannel('tvd-aviso-' + intento);
+    canal.postMessage(params.toString());
+    canal.close();
+  }
   var enlace = document.getElementById('regresar');
   enlace.href = regreso.href;
   enlace.hidden = false;

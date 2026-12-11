@@ -579,6 +579,8 @@
       }
       renglon.insertCell().textContent = dato.nombres[0];
       renglon.insertCell().textContent = dato.nombres[1];
+      renglon.classList.toggle('tv-schedule-saved', this.avisosRegistrados.has(dato.evento.ocurrenciaId));
+      renglon.classList.toggle('tv-schedule-pending', this.avisoPendiente?.ocurrenciaId === dato.evento.ocurrenciaId);
       var aviso = renglon.insertCell();
       if (this.operarCalendario && dato.evento.ocurrenciaId && dato.inicio.getTime() > Date.now()) {
         aviso.append(this.crearControlAviso(dato.evento, dato.nombres[0]));
@@ -596,8 +598,15 @@
     var guardado = this.avisosRegistrados.has(evento.ocurrenciaId);
     boton.type = 'button';
     boton.className = 'tv-schedule-alert';
-    boton.innerHTML = ICON.schedule;
-    boton.title = guardado ? 'Aviso agregado' : 'Avisarme';
+    var pendiente = this.avisoPendiente?.ocurrenciaId === evento.ocurrenciaId;
+    var etiqueta = guardado ? 'Aviso agregado' : pendiente ? (this.calendarioOcupado ? 'Guardando…' : 'Pendiente') : 'Avisarme';
+    boton.innerHTML = guardado ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>' : ICON.schedule;
+    if (guardado || pendiente) {
+      var texto = document.createElement('span');
+      texto.textContent = etiqueta;
+      boton.append(texto);
+    }
+    boton.title = etiqueta;
     boton.setAttribute('aria-label', boton.title + ' · ' + programa);
     boton.classList.toggle('is-saved', guardado);
     boton.disabled = guardado || this.calendarioOcupado;
@@ -629,6 +638,7 @@
     var estado = this.el.schedule.querySelector('[data-role="aviso-estado"]');
     if (!conectar && solicitud.accion === 'avisar' && !this.calendarioConectado) {
       this.avisoPendiente = solicitud;
+      this.pintarProgramacion();
       estado.textContent = 'Pulsa Conectar para agregar este aviso a Google Calendar.';
       this.el.schedule.querySelector('[data-act="calendar"]').focus();
       return;
@@ -636,6 +646,10 @@
 
     var consulta = this._consultaProgramacion;
     this.calendarioOcupado = true;
+    if (solicitud?.accion === 'avisar') {
+      this.avisoPendiente = solicitud;
+      this.pintarProgramacion();
+    }
     this.pintarControlCalendario();
     estado.textContent = conectar ? 'Conectando con Google Calendar…' : 'Procesando…';
     var mensaje;
@@ -662,6 +676,7 @@
         mensaje = 'Google Calendar conectado.';
       }
     } catch {
+      if (consulta === this._consultaProgramacion) this.avisoPendiente = null;
       mensaje = conectar ? 'No se pudo conectar con Google Calendar.' : 'No se pudo completar la solicitud. Vuelve a intentarlo.';
     } finally {
       this.calendarioOcupado = false;

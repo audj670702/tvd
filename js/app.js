@@ -313,13 +313,21 @@
       url.searchParams.set('ocurrencia', solicitud.ocurrenciaId);
     }
     // El canal que emite y la cuenta desde la que se consulta son datos distintos.
-    url.searchParams.set('regreso', location.pathname + location.search + location.hash);
+    var regreso = new URL(location.href);
+    var intento = crypto.randomUUID();
+    regreso.searchParams.set('tvdAvisoIntento', intento);
+    url.searchParams.set('regreso', regreso.pathname + regreso.search + regreso.hash);
     var contexto = window.TVD_CONTEXTO.resolver(location.search, window.TVD_CONFIG);
     if (contexto.eo) url.searchParams.set('eo', contexto.eo);
     var ventana = window.open(url.href, '_blank', 'popup,width=520,height=660');
     if (!ventana) return Promise.reject(new Error('AVISO_VENTANA_BLOQUEADA'));
     return new Promise(function (resolver, rechazar) {
+      var canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel('tvd-aviso-' + intento) : null;
+      if (canal) canal.onmessage = function (evento) {
+        confirmar(new URLSearchParams(evento.data));
+      };
       function terminar() {
+        canal?.close();
         clearInterval(cierre);
         clearTimeout(vence);
       }
@@ -344,8 +352,12 @@
           } catch (_) { /* Google y Wix están en otro origen durante la autorización. */ }
           return;
         }
-        terminar();
-        rechazar(new Error('AVISO_VENTANA_CERRADA'));
+        // Google puede separar la ventana del contexto original durante OAuth.
+        // La página de retorno confirma el resultado por BroadcastChannel.
+        if (!canal) {
+          terminar();
+          rechazar(new Error('AVISO_VENTANA_CERRADA'));
+        }
       }, 1000);
       var vence = setTimeout(function () {
         terminar();

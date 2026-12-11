@@ -640,7 +640,7 @@ body.cfcx-tv-fs .tv-fs-close { z-index: 10000; }
 .tv-schedule th:first-child { width: 60px; }
 .tv-schedule td:first-child { color: var(--muted); font-variant-numeric: tabular-nums; }
 .tv-schedule td:first-child small { display: block; }
-.tv-schedule th:last-child,.tv-schedule td:last-child { width: 42px; text-align: center; }
+.tv-schedule th:last-child,.tv-schedule td:last-child { width: 76px; text-align: center; }
 .tv-schedule footer { padding: 6px 10px; color: var(--muted); font-size: 10px; }
 .tv-schedule footer p { margin: 0; }
 .tv-schedule footer p:empty { display: none; }
@@ -678,4 +678,18 @@ body.cfcx-tv-fs .tv-fs-close { z-index: 10000; }
   background: white;
   color: #1967d2;
   font: 700 9px/1 system-ui, sans-serif;
+}
+
+.tv-schedule-saved { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
+.tv-schedule-pending { background: var(--surface-2); }
+.tv-schedule-alert:has(span) {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding: 3px;
+  font-size: 9px;
 }
