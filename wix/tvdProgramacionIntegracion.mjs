@@ -28,3 +28,13 @@ export function integrarPanelProgramacion(codigo) {
   return "import { leerProgramacion, guardarProgramacion, prepararCompraProgramacion, vincularCompraProgramacion } from 'backend/tvdProgramacion';\n"
     + previo + ejecutor;
 }
+
+export function integrarHttpProgramacion(codigo) {
+  if (!/export\s+(?:async\s+)?function\s+get_tvdCanales\b/.test(codigo)
+    || /\bget_tvdProgramacion\b/.test(codigo)) {
+    throw new Error('El archivo HTTP no coincide con el contrato de integración.');
+  }
+  return "import { get_tvdProgramacion as programacionPublica } from 'backend/tvdProgramacion';\n"
+    + codigo.trimEnd()
+    + '\n\nexport function get_tvdProgramacion(request) {\n  return programacionPublica(request);\n}\n';
+}

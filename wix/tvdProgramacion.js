@@ -5,7 +5,7 @@ import { elevate } from 'wix-auth';
 import { forbidden, ok, serverError } from 'wix-http-functions';
 import {
   OPC, calcularLineaDeTiempo, idYoutube, obtenerCanal, resolverEOAppPublica,
-  estadoRecepcionCanal
+  estadoRecepcionCanal, listarCanalesPublicos
 } from 'backend/tvdNucleo';
 import { tvdVigenciaEO } from 'backend/tvdComercial';
 import { proyectarProgramacion } from 'backend/tvdProgramacionProyeccion';
@@ -190,19 +190,40 @@ export async function get_tvdProgramacion(request) {
     if (!config.habilitada || !await programacionVigente(propietaria)) return denegada();
 
     const ahora = new Date();
-    const linea = await calcularLineaDeTiempo(codigo, ahora);
-    const alAire = linea.alAire;
-    const posicion = linea.secuencia.findIndex(video => video.filaId === alAire?.filaId
-      && video.idxVideo + 1 === alAire.videoIndice);
-    const transmisiones = posicion < 0 ? [] : proyectarProgramacion({
-      canal: codigo, secuencia: linea.secuencia, posicion, inicio: alAire.videoInicio,
-      ahora, dias: config.dias, idYoutube
-    });
+    const transmisiones = await proyectarCanal(canal, ahora, config.dias);
     return ok({headers, body: {canal: codigo, nombre: canal.nombre || codigo, transmisiones}});
   } catch (error) {
     console.error('TVD Programación', error);
     return serverError({headers, body: {codigo: 'PROGRAMACION_NO_DISPONIBLE'}});
   }
+}
+
+async function proyectarCanal(canal, ahora, dias) {
+  const opciones = {canal: canal.codigo, ahora, dias, idYoutube};
+  if (String(canal.tipo).toUpperCase() !== 'VPS') {
+    const canales = await listarCanalesPublicos({codigoContexto: canal.enteOperador});
+    const programa = canales.find(item => item.codigo === canal.codigo)?.programacion;
+    if (!Number.isFinite(Date.parse(programa?.cicloOrigen))) return [];
+    const secuencia = (programa.videos || []).filter(video =>
+      /^[\w-]{11}$/.test(video.id) && Math.floor(Number(video.duracion)) > 0
+    ).map(video => ({
+      url: 'https://www.youtube.com/watch?v=' + video.id,
+      titulo: video.titulo, duracion: Math.floor(Number(video.duracion))
+    }));
+    return proyectarProgramacion({
+      ...opciones, secuencia, posicion: 0, inicio: programa.cicloOrigen
+    });
+  }
+
+  const linea = await calcularLineaDeTiempo(canal.codigo, ahora);
+  const alAire = linea.alAire;
+  if (!alAire) return [];
+  const posicion = linea.secuencia.findIndex(video => video.filaId === alAire.filaId
+    && video.idxVideo + 1 === alAire.videoIndice);
+  if (posicion < 0) return [];
+  return proyectarProgramacion({
+    ...opciones, secuencia: linea.secuencia, posicion, inicio: alAire.videoInicio
+  });
 }
 
 function denegada() {
