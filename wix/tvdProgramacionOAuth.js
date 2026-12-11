@@ -46,7 +46,16 @@ export function crearOAuthProgramacion({clientId, clientSecret, redirectUri, res
           code_verifier: emision.verificador
         }).toString()
       });
-      if (!respuesta.ok) throw new Error('PROGRAMACION_OAUTH_CANJE_FALLIDO');
+      if (!respuesta.ok) {
+        const rechazo = await respuesta.json().catch(() => ({}));
+        const motivos = {
+          invalid_client: 'PROGRAMACION_OAUTH_CLIENTE_RECHAZADO',
+          invalid_grant: 'PROGRAMACION_OAUTH_CODIGO_RECHAZADO',
+          redirect_uri_mismatch: 'PROGRAMACION_OAUTH_RETORNO_RECHAZADO'
+        };
+        throw new Error(Object.hasOwn(motivos, rechazo?.error)
+          ? motivos[rechazo.error] : 'PROGRAMACION_OAUTH_CANJE_FALLIDO');
+      }
       const token = await respuesta.json();
       if (!token.access_token || String(token.token_type).toLowerCase() !== 'bearer'
         || !String(token.scope || '').split(/\s+/).includes(PERMISO)) {

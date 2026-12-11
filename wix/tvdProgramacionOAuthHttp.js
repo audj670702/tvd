@@ -147,22 +147,20 @@ export async function get_tvdAvisoConexion(request) {
   }
 }
 
+const ERRORES_CONEXION = new Set([
+  'PROGRAMACION_OAUTH_CLIENTE_RECHAZADO', 'PROGRAMACION_OAUTH_CODIGO_RECHAZADO',
+  'PROGRAMACION_OAUTH_RETORNO_RECHAZADO', 'PROGRAMACION_OAUTH_CANJE_FALLIDO',
+  'PROGRAMACION_OAUTH_PERMISO_FALTANTE', 'PROGRAMACION_OAUTH_TOKEN_VENCIDO',
+  'PROGRAMACION_GOOGLE_IDENTIDAD_NO_VERIFICADA', 'PROGRAMACION_CALENDARIO_NO_DISPONIBLE',
+  'PROGRAMACION_CALENDARIO_NO_VERIFICADO', 'PROGRAMACION_CALENDARIO_PENDIENTE',
+  'PROGRAMACION_OAUTH_ESTADO_INVALIDO'
+]);
+
 export async function post_tvdAvisoConexion(request) {
   if (!origenMonitor(request)) return responderConexion(403, {});
   try {
     const solicitud = JSON.parse(await request.body.text());
-    if (solicitud.accion === 'completar') {
-      if (!HEX.test(solicitud.prueba || '')) return responderConexion(400, {});
-      const flujo = await flujoGoogle();
-      const resultado = await flujo.completar({state: solicitud.estado, code: solicitud.codigo, error: undefined}, solicitud.prueba);
-      if (!resultado.conexion) return responderConexion(400, {});
-      const clave = randomBytes(32).toString('hex');
-      await wixData.insert(CONEXIONES, {
-        _id: idConexion(clave), ...resultado.conexion,
-        vence: new Date(Date.now() + resultado.segundos * 1000)
-      }, ESCRITURA);
-      return responderConexion(200, {conectado: true, id: 'id' in resultado ? resultado.id : undefined, sesion: clave});
-    }
+    if (solicitud.accion === 'completar') return completarConexion(solicitud);
     const conexion = await buscarConexion(request, solicitud.sesion);
     if (solicitud.accion === 'estado') {
       return responderConexion(200, {conectado: Date.parse(conexion?.vence) > Date.now()});
@@ -177,5 +175,24 @@ export async function post_tvdAvisoConexion(request) {
     return responderConexion(200, aviso);
   } catch {
     return responderConexion(503, {});
+  }
+}
+
+async function completarConexion(solicitud) {
+  try {
+    if (!HEX.test(solicitud.prueba || '')) return responderConexion(400, {});
+    const flujo = await flujoGoogle();
+    const resultado = await flujo.completar({state: solicitud.estado, code: solicitud.codigo, error: undefined}, solicitud.prueba);
+    if (!resultado.conexion) return responderConexion(400, {});
+    const clave = randomBytes(32).toString('hex');
+    await wixData.insert(CONEXIONES, {
+      _id: idConexion(clave), ...resultado.conexion,
+      vence: new Date(Date.now() + resultado.segundos * 1000)
+    }, ESCRITURA);
+    return responderConexion(200, {conectado: true, id: 'id' in resultado ? resultado.id : undefined, sesion: clave});
+  } catch (error) {
+    const motivo = ERRORES_CONEXION.has(error?.message) ? error.message : 'PROGRAMACION_CONEXION_NO_DISPONIBLE';
+    console.warn('TVD Calendar:', motivo);
+    return responderConexion(502, {motivo});
   }
 }
