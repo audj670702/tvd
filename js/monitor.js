@@ -69,6 +69,8 @@
    *   mostrarCanales: muestra el selector de canales
    */
   function Monitor(root, opts) {
+    this.avisarEmision = typeof opts.avisarEmision === 'function' ? opts.avisarEmision : null;
+    this.avisosRegistrados = new Set();
     this.onAudiencia = typeof opts.onAudiencia === 'function' ? opts.onAudiencia : null;
     this.root = root;
     this.canales = opts.canales || [];
@@ -135,7 +137,7 @@
           '<input type="search" aria-label="Buscar programa" placeholder="Buscar programa">' +
           '<button type="button" data-act="clear-schedule" hidden aria-label="Limpiar búsqueda">×</button>' +
           '<select aria-label="Fecha de transmisión"></select>' +
-          '<p role="status"></p><ul></ul>' +
+          '<p role="status"></p><ul></ul><p data-role="aviso-estado" aria-live="polite"></p>' +
         '</section>' +
       '</div>';
 
@@ -487,6 +489,7 @@
     this._transmisiones = [];
     this.el.schedule.hidden = true;
     this.el.schedule.querySelector('input').value = '';
+    this.el.schedule.querySelector('[data-role="aviso-estado"]').textContent = '';
     this.el.scheduleButton.setAttribute('aria-expanded', 'false');
   };
 
@@ -518,12 +521,16 @@
     panel.querySelector('[data-act="clear-schedule"]').hidden = !filtro;
 
     var fragmento = document.createDocumentFragment();
+    var monitor = this;
     function filaHora(evento, mostrarFecha) {
       var fila = document.createElement('li');
       var inicio = new Date(evento.inicio);
       fila.textContent = mostrarFecha
         ? fechaProgramacion.format(inicio) + ' · ' + horaProgramacion.format(inicio)
         : horaProgramacion.format(inicio) + ' · ' + evento.titulo;
+      if (monitor.avisarEmision && evento.ocurrenciaId && inicio.getTime() > Date.now()) {
+        fila.append(monitor.crearControlAviso(evento));
+      }
       return fila;
     }
     if (filtro) {
@@ -552,6 +559,50 @@
     panel.querySelector('[role="status"]').textContent = tieneResultados
       ? 'Hora del centro de México. La programación puede cambiar sin previo aviso.'
       : 'No hay programas para mostrar.';
+  };
+
+  Monitor.prototype.crearControlAviso = function (evento) {
+    var monitor = this;
+    var canal = this.canales[this.idx];
+    var panel = this.el.schedule;
+    var estado = panel.querySelector('[data-role="aviso-estado"]');
+    var boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'tv-schedule-alert';
+
+    function confirmar() {
+      boton.textContent = 'Aviso agregado';
+      boton.classList.add('is-saved');
+      boton.disabled = true;
+    }
+
+    if (this.avisosRegistrados.has(evento.ocurrenciaId)) {
+      confirmar();
+      return boton;
+    }
+
+    boton.textContent = 'Avisarme';
+    boton.addEventListener('click', async function () {
+      boton.disabled = true;
+      boton.textContent = 'Guardando…';
+      try {
+        var aviso = await monitor.avisarEmision({
+          codigo: canal.codigo,
+          ocurrenciaId: evento.ocurrenciaId,
+          titulo: evento.titulo,
+          inicio: evento.inicio
+        });
+        if (aviso?.id !== 'tvd' + evento.ocurrenciaId) throw new Error('AVISO_NO_CONFIRMADO');
+        monitor.avisosRegistrados.add(evento.ocurrenciaId);
+        confirmar();
+        if (boton.isConnected) estado.textContent = 'Aviso agregado a Google Calendar.';
+      } catch {
+        boton.disabled = false;
+        boton.textContent = 'Avisarme';
+        if (boton.isConnected) estado.textContent = 'No se pudo agregar el aviso. Vuelve a intentarlo.';
+      }
+    });
+    return boton;
   };
 
   Monitor.prototype.alternarProgramacion = async function () {

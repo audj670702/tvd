@@ -627,3 +627,5 @@ body.cfcx-tv-fs .tv-fs-close { z-index: 10000; }
 .tv-schedule select[hidden] { display: none; }
 .tv-schedule summary { cursor: pointer; }
 .tv-schedule details ul { max-height: none; }
+.tv-schedule-alert { margin-inline-start: 8px; }
+.tv-schedule-alert.is-saved { background: #137333; color: white; }
