@@ -69,7 +69,11 @@
    *   mostrarCanales: muestra el selector de canales
    */
   function Monitor(root, opts) {
-    this.avisarEmision = typeof opts.avisarEmision === 'function' ? opts.avisarEmision : null;
+    this.operarCalendario = opts.operarCalendario;
+    this.conectarCalendario = opts.conectarCalendario;
+    this.calendarioConectado = false;
+    this.calendarioOcupado = false;
+    this.avisoPendiente = null;
     this.avisosRegistrados = new Set();
     this.onAudiencia = typeof opts.onAudiencia === 'function' ? opts.onAudiencia : null;
     this.root = root;
@@ -137,6 +141,8 @@
       '<dialog class="tv-schedule" data-role="schedule" aria-labelledby="tv-schedule-title">' +
         '<header class="tv-schedule-header"><div><h2 id="tv-schedule-title">Programación</h2>' +
           '<p data-role="schedule-channel"></p></div>' +
+          '<button type="button" class="tv-schedule-calendar" data-act="calendar" hidden aria-label="Conectar Google Calendar">' +
+            '<span class="tv-google-calendar" aria-hidden="true">31</span><span>Conectar</span></button>' +
           '<button type="button" data-act="close-schedule" aria-label="Cerrar programación">' + ICON.close + '</button></header>' +
         '<div class="tv-schedule-filters"><input type="search" aria-label="Buscar programa o emisión" placeholder="Buscar programa o emisión">' +
           '<button type="button" data-act="clear-schedule" hidden aria-label="Limpiar búsqueda">×</button>' +
@@ -177,6 +183,7 @@
       var action = button.getAttribute('data-act');
       if (action === 'sound') self.alternarSonido();
       else if (action === 'schedule') self.alternarProgramacion();
+      else if (action === 'calendar') self.alternarCalendario();
       else if (action === 'close-schedule') self.cerrarProgramacion(true);
       else if (action === 'clear-schedule') {
         var buscador = self.el.schedule.querySelector('input');
@@ -504,6 +511,7 @@
     this._consultaProgramacion?.abort();
     this._consultaProgramacion = null;
     this._transmisiones = [];
+    this.avisoPendiente = null;
     if (this.el.schedule.open) this.el.schedule.close();
     if (devolverFoco) this.el.scheduleButton.focus({preventScroll: true});
     this.el.schedule.querySelector('input').value = '';
@@ -572,7 +580,7 @@
       renglon.insertCell().textContent = dato.nombres[0];
       renglon.insertCell().textContent = dato.nombres[1];
       var aviso = renglon.insertCell();
-      if (this.avisarEmision && dato.evento.ocurrenciaId && dato.inicio.getTime() > Date.now()) {
+      if (this.operarCalendario && dato.evento.ocurrenciaId && dato.inicio.getTime() > Date.now()) {
         aviso.append(this.crearControlAviso(dato.evento, dato.nombres[0]));
       }
       fragmento.append(renglon);
@@ -584,52 +592,104 @@
   };
 
   Monitor.prototype.crearControlAviso = function (evento, programa) {
-    var monitor = this;
-    var canal = this.canales[this.idx];
-    var panel = this.el.schedule;
-    var estado = panel.querySelector('[data-role="aviso-estado"]');
     var boton = document.createElement('button');
+    var guardado = this.avisosRegistrados.has(evento.ocurrenciaId);
     boton.type = 'button';
     boton.className = 'tv-schedule-alert';
     boton.innerHTML = ICON.schedule;
-    function etiqueta(texto) {
-      boton.setAttribute('aria-label', texto + ' · ' + programa);
-      boton.title = texto;
-    }
-
-    function confirmar() {
-      etiqueta('Aviso agregado');
-      boton.classList.add('is-saved');
-      boton.disabled = true;
-    }
-
-    if (this.avisosRegistrados.has(evento.ocurrenciaId)) {
-      confirmar();
-      return boton;
-    }
-
-    etiqueta('Avisarme');
-    boton.addEventListener('click', async function () {
-      boton.disabled = true;
-      etiqueta('Guardando…');
-      try {
-        var aviso = await monitor.avisarEmision({
-          codigo: canal.codigo,
-          ocurrenciaId: evento.ocurrenciaId,
-          titulo: evento.titulo,
-          inicio: evento.inicio
-        });
-        if (aviso?.id !== 'tvd' + evento.ocurrenciaId) throw new Error('AVISO_NO_CONFIRMADO');
-        monitor.avisosRegistrados.add(evento.ocurrenciaId);
-        confirmar();
-        if (boton.isConnected) estado.textContent = 'Aviso agregado a Google Calendar.';
-      } catch {
-        boton.disabled = false;
-        etiqueta('Avisarme');
-        if (boton.isConnected) estado.textContent = 'No se pudo agregar el aviso. Vuelve a intentarlo.';
-      }
-    });
+    boton.title = guardado ? 'Aviso agregado' : 'Avisarme';
+    boton.setAttribute('aria-label', boton.title + ' · ' + programa);
+    boton.classList.toggle('is-saved', guardado);
+    boton.disabled = guardado || this.calendarioOcupado;
+    boton.addEventListener('click', () => this.gestionarCalendario({
+      accion: 'avisar', codigo: this.canales[this.idx].codigo, ocurrenciaId: evento.ocurrenciaId
+    }));
     return boton;
+  };
+
+  Monitor.prototype.pintarControlCalendario = function () {
+    var boton = this.el.schedule.querySelector('[data-act="calendar"]');
+    var etiqueta = this.calendarioConectado ? 'Desconectar' : 'Conectar';
+    boton.hidden = !this.operarCalendario;
+    boton.disabled = this.calendarioOcupado;
+    boton.lastElementChild.textContent = etiqueta;
+    boton.setAttribute('aria-label', etiqueta + ' Google Calendar');
+    this.el.schedule.querySelectorAll('.tv-schedule-alert').forEach(function (aviso) {
+      aviso.disabled = boton.disabled || aviso.classList.contains('is-saved');
+    });
+  };
+
+  Monitor.prototype.alternarCalendario = function () {
+    var solicitud = this.calendarioConectado ? {accion: 'desconectar'} : this.avisoPendiente;
+    return this.gestionarCalendario(solicitud, !this.calendarioConectado);
+  };
+
+  Monitor.prototype.gestionarCalendario = async function (solicitud, conectar) {
+    if (this.calendarioOcupado) return;
+    var estado = this.el.schedule.querySelector('[data-role="aviso-estado"]');
+    if (!conectar && solicitud.accion === 'avisar' && !this.calendarioConectado) {
+      this.avisoPendiente = solicitud;
+      estado.textContent = 'Pulsa Conectar para agregar este aviso a Google Calendar.';
+      this.el.schedule.querySelector('[data-act="calendar"]').focus();
+      return;
+    }
+
+    var consulta = this._consultaProgramacion;
+    this.calendarioOcupado = true;
+    this.pintarControlCalendario();
+    estado.textContent = conectar ? 'Conectando con Google Calendar…' : 'Procesando…';
+    var mensaje;
+    try {
+      var resultado = await (conectar ? this.conectarCalendario(solicitud) : this.operarCalendario(solicitud));
+      if (typeof resultado.conectado === 'boolean') this.calendarioConectado = resultado.conectado;
+      if (resultado.id && resultado.id === 'tvd' + solicitud?.ocurrenciaId) {
+        this.avisosRegistrados.add(solicitud.ocurrenciaId);
+        this.avisoPendiente = null;
+        mensaje = 'Aviso agregado a Google Calendar.';
+      } else if (solicitud?.accion === 'desconectar') {
+        this.avisosRegistrados.clear();
+        this.avisoPendiente = null;
+        mensaje = 'Google Calendar desconectado.';
+      } else if (resultado.cancelado) {
+        mensaje = 'Conexión cancelada.';
+      } else if (!this.calendarioConectado && solicitud) {
+        if (consulta === this._consultaProgramacion) this.avisoPendiente = solicitud;
+        mensaje = 'Pulsa Conectar para agregar este aviso a Google Calendar.';
+      } else if (solicitud) {
+        this.avisoPendiente = null;
+        mensaje = 'Google Calendar conectado. No se pudo agregar el aviso. Vuelve a intentarlo.';
+      } else {
+        mensaje = 'Google Calendar conectado.';
+      }
+    } catch {
+      mensaje = conectar ? 'No se pudo conectar con Google Calendar.' : 'No se pudo completar la solicitud. Vuelve a intentarlo.';
+    } finally {
+      this.calendarioOcupado = false;
+      if (consulta === this._consultaProgramacion && this.el.schedule.open) {
+        estado.textContent = mensaje;
+      }
+      if (this.el.schedule.open && this._transmisiones.length) this.pintarProgramacion();
+      this.pintarControlCalendario();
+    }
+  };
+
+  Monitor.prototype.consultarCalendario = async function () {
+    if (!this.operarCalendario || this.calendarioOcupado) return;
+    this.calendarioOcupado = true;
+    this.pintarControlCalendario();
+    try {
+      var resultado = await this.operarCalendario();
+      if (this.calendarioConectado && !resultado.conectado) {
+        this.avisosRegistrados.clear();
+        if (this.el.schedule.open && this._transmisiones.length) this.pintarProgramacion();
+      }
+      this.calendarioConectado = resultado.conectado;
+    } catch {
+      /* Una falla de red no confirma que la conexión haya terminado. */
+    } finally {
+      this.calendarioOcupado = false;
+      this.pintarControlCalendario();
+    }
   };
 
   Monitor.prototype.alternarProgramacion = async function () {
@@ -658,6 +718,7 @@
     panel.style.top = espacio < 160 ? '8px' : sobre ? 'auto' : (ancla.bottom + 8) + 'px';
     panel.style.bottom = espacio >= 160 && sobre ? (window.innerHeight - ancla.top + 8) + 'px' : 'auto';
     panel.showModal();
+    this.consultarCalendario();
     this.el.scheduleButton.setAttribute('aria-expanded', 'true');
     estado.textContent = 'Cargando programación…';
     var url = new URL('tvdProgramacion', window.TVD_CONFIG.canalesPublicosUrl);

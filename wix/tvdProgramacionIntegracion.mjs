@@ -40,14 +40,22 @@ export function integrarHttpProgramacion(codigo) {
 }
 
 export function integrarHttpAvisos(codigo) {
-  if (!/export\s+function\s+get_tvdProgramacion\b/.test(codigo)
-    || /\bget_tvdAviso(?:Inicio|Retorno)\b/.test(codigo)) {
+  const inicio = /export\s+(?:async\s+)?function\s+get_tvdAvisoInicio\b/.test(codigo);
+  const retorno = /export\s+(?:async\s+)?function\s+get_tvdAvisoRetorno\b/.test(codigo);
+  if (!/export\s+(?:async\s+)?function\s+get_tvdProgramacion\b/.test(codigo)
+    || inicio !== retorno || /\b(?:get|post)_tvdAvisoConexion\b/.test(codigo)) {
     throw new Error('El archivo HTTP no coincide con el contrato de Avisarme.');
   }
-  return "import { get_tvdAvisoInicio as avisoInicio, get_tvdAvisoRetorno as avisoRetorno } from 'backend/tvdProgramacionOAuthHttp';\n"
-    + codigo.trimEnd()
-    + '\n\nexport function get_tvdAvisoInicio(request) { return avisoInicio(request); }'
+  const modulo = " from 'backend/tvdProgramacionOAuthHttp';\n";
+  const importAvisos = inicio ? '' : 'import { get_tvdAvisoInicio as avisoInicio, get_tvdAvisoRetorno as avisoRetorno }' + modulo;
+  const rutasAvisos = inicio ? '' :
+    '\nexport function get_tvdAvisoInicio(request) { return avisoInicio(request); }'
     + '\nexport function get_tvdAvisoRetorno(request) { return avisoRetorno(request); }\n';
+  return importAvisos
+    + 'import { get_tvdAvisoConexion as leerConexion, post_tvdAvisoConexion as operarConexion }' + modulo
+    + codigo.trimEnd() + '\n' + rutasAvisos
+    + '\nexport function get_tvdAvisoConexion(request) { return leerConexion(request); }\n'
+    + 'export function post_tvdAvisoConexion(request) { return operarConexion(request); }\n';
 }
 
 export function integrarCatalogoProgramacion(codigo) {

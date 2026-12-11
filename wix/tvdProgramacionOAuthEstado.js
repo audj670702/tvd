@@ -15,20 +15,22 @@ function hash(valor) {
 
 export async function iniciarEstadoProgramacion(solicitud, sesion) {
   const {codigo, contexto, ocurrenciaId} = solicitud || {};
-  if (!HEX.test(ocurrenciaId || '') || !HEX.test(sesion || '')) {
+  if (!HEX.test(sesion || '') || (ocurrenciaId && !HEX.test(ocurrenciaId))) {
     throw new Error('PROGRAMACION_AVISO_INVALIDO');
   }
-  const parrilla = await consultarProgramacion(codigo, contexto);
-  const emision = parrilla?.transmisiones.find(item => item.ocurrenciaId === ocurrenciaId);
-  if (!emision || !(Date.parse(emision.inicio) > Date.now())) {
-    throw new Error('PROGRAMACION_EMISION_NO_DISPONIBLE');
+  if (ocurrenciaId) {
+    const parrilla = await consultarProgramacion(codigo, contexto);
+    const emision = parrilla?.transmisiones.find(item => item.ocurrenciaId === ocurrenciaId);
+    if (!emision || !(Date.parse(emision.inicio) > Date.now())) {
+      throw new Error('PROGRAMACION_EMISION_NO_DISPONIBLE');
+    }
   }
   const estado = randomBytes(32).toString('hex');
   const verificador = randomBytes(32).toString('base64url');
   const desafio = createHash('sha256').update(verificador).digest('base64url');
   await wixData.insert(ESTADOS, {
     _id: hash(estado), sesionHash: hash(sesion), verificador,
-    codigo, contexto: contexto || '', ocurrenciaId,
+    codigo: codigo || '', contexto: contexto || '', ocurrenciaId: ocurrenciaId || '',
     vence: new Date(Date.now() + VIGENCIA)
   }, ESCRITURA);
   return {estado, desafio};

@@ -53,7 +53,16 @@ export function crearOAuthProgramacion({clientId, clientSecret, redirectUri, res
         throw new Error('PROGRAMACION_OAUTH_PERMISO_FALTANTE');
       }
       const calendarId = await resolverCalendario(token.access_token);
-      return agregarEmisionAlCalendario({calendarId, accessToken: token.access_token}, emision);
+      const conexion = {calendarId, accessToken: token.access_token};
+      const segundos = Math.min(3600, Math.floor(Number(token.expires_in) || 0) - 30);
+      if (segundos <= 0) throw new Error('PROGRAMACION_OAUTH_TOKEN_VENCIDO');
+      if (!emision.ocurrenciaId) return {conexion, segundos};
+      try {
+        const aviso = await agregarEmisionAlCalendario(conexion, emision);
+        return {...aviso, conexion, segundos};
+      } catch {
+        return {conexion, segundos, avisoFallido: true};
+      }
     }
   };
 }

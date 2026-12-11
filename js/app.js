@@ -291,11 +291,27 @@
     return url ? 'href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"' : 'href="#/revista"';
   }
 
-  function avisarEmisionEnGoogle(solicitud) {
+  async function operarCalendario(solicitud) {
+    var url = new URL('tvdAvisoConexion', window.TVD_CONFIG.avisosInicioUrl);
+    var opciones = {credentials: 'include', cache: 'no-store'};
+    if (solicitud) {
+      var contexto = window.TVD_CONTEXTO.resolver(location.search, window.TVD_CONFIG);
+      opciones.method = 'POST';
+      opciones.body = JSON.stringify({...solicitud, contexto: contexto.eo});
+    }
+    var respuesta = await fetch(url, opciones);
+    if (respuesta.status === 401) return {conectado: false};
+    if (!respuesta.ok) throw new Error('CALENDARIO_NO_DISPONIBLE');
+    return respuesta.json();
+  }
+
+  function conectarCalendario(solicitud) {
     var base = window.TVD_CONFIG.avisosInicioUrl;
     var url = new URL(base);
-    url.searchParams.set('canal', solicitud.codigo);
-    url.searchParams.set('ocurrencia', solicitud.ocurrenciaId);
+    if (solicitud) {
+      url.searchParams.set('canal', solicitud.codigo);
+      url.searchParams.set('ocurrencia', solicitud.ocurrenciaId);
+    }
     // El canal que emite y la cuenta desde la que se consulta son datos distintos.
     url.searchParams.set('regreso', location.pathname + location.search + location.hash);
     var contexto = window.TVD_CONTEXTO.resolver(location.search, window.TVD_CONFIG);
@@ -304,28 +320,26 @@
     if (!ventana) return Promise.reject(new Error('AVISO_VENTANA_BLOQUEADA'));
     return new Promise(function (resolver, rechazar) {
       function terminar() {
-        window.removeEventListener('message', recibir);
         clearInterval(cierre);
         clearTimeout(vence);
       }
-      function confirmar(id) {
+      function confirmar(resultado) {
         terminar();
         ventana.close();
-        if (id === 'tvd' + solicitud.ocurrenciaId) resolver({id: id});
-        else rechazar(new Error('AVISO_NO_CONFIRMADO'));
+        var tipo = resultado.get('resultado');
+        var id = resultado.get('id');
+        if (tipo === 'guardado' && id === 'tvd' + solicitud?.ocurrenciaId) resolver({conectado: true, id: id});
+        else if (tipo === 'conectado' || tipo === 'aviso-error') resolver({conectado: true});
+        else if (tipo === 'cancelado') resolver({conectado: false, cancelado: true});
+        else rechazar(new Error('CALENDARIO_NO_CONFIRMADO'));
       }
-      function recibir(evento) {
-        if (evento.source !== ventana || evento.origin !== url.origin || evento.data?.tipo !== 'tvd-aviso') return;
-        confirmar(evento.data.id);
-      }
-      window.addEventListener('message', recibir);
       var cierre = setInterval(function () {
         if (!ventana.closed) {
           try {
             var retorno = ventana.location;
             if (retorno.origin === location.origin && retorno.pathname === '/aviso-retorno.html') {
               var resultado = new URLSearchParams(retorno.hash.slice(1));
-              confirmar(resultado.get('resultado') === 'guardado' ? resultado.get('id') : null);
+              confirmar(resultado);
             }
           } catch (_) { /* Google y Wix están en otro origen durante la autorización. */ }
           return;
@@ -343,7 +357,8 @@
 
   function montarMonitor() {
     var mon = new window.CFCXMonitor(document.getElementById('monitor'), {
-      avisarEmision: window.TVD_CONFIG.avisosInicioUrl ? avisarEmisionEnGoogle : null,
+      operarCalendario: window.TVD_CONFIG.avisosInicioUrl ? operarCalendario : null,
+      conectarCalendario: conectarCalendario,
       onAudiencia: audienciaDelMonitor, canales: DATA.canales, mostrarCanales: true, inicial:canalInicial()
     });
     monitorActual = mon;
@@ -444,7 +459,8 @@
         '<button type="button" class="btn ghost block" style="margin-top:12px" id="comparte">Comparte con TVD</button></div></section>';
 
     var mon = new window.CFCXMonitor(document.getElementById('monitor'), {
-      avisarEmision: window.TVD_CONFIG.avisosInicioUrl ? avisarEmisionEnGoogle : null,
+      operarCalendario: window.TVD_CONFIG.avisosInicioUrl ? operarCalendario : null,
+      conectarCalendario: conectarCalendario,
       onAudiencia: audienciaDelMonitor, canales: canalEspacio ? DATA.canales : [], inicial: canalEspacio ? canalEspacio.numero : '', mostrarCanales: false
     });
     monitorActual = mon;
