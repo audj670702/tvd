@@ -196,21 +196,29 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .tv-status[data-state="action"] .tv-status-line { display: none; }
 @keyframes tv-loading { to { transform: translateX(365%); } }
 .tv-controls {
-  display: flex; justify-content: space-around; align-items: center;
-  gap: 2px; height: 44px; padding: 0;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
+  gap: 2px; height: 44px; padding: 0; background: #142d4b; border-radius: 7px;
 }
 .tv-btn {
-  flex: 0 0 auto; min-width: 44px; height: 44px;
-  display: flex; align-items: center; justify-content: center; gap: 5px;
+  grid-row: 1; min-width: 0; height: 44px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 10px; line-height: 1;
   border: 0; border-radius: 7px; padding: 0 6px;
   background: transparent; color: #edf4fc; cursor: pointer;
 }
 .tv-btn:hover, .tv-btn[aria-expanded="true"] { background: #ffffff1a; }
 .tv-btn.on { color: #ffce72; }
 .tv-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
-.tv-channel-trigger { font-size: 12px; font-weight: 600; flex: 0 1 auto; }
-.tv-channel-trigger svg:last-child { width: 12px; height: 12px; }
-.tv-channel-label { font-size: 11px; color: #cbd5e1; }
+.tv-controls [data-act="sound"] { grid-column: 1; }
+.tv-controls [data-act="schedule"] { grid-column: 2; }
+.tv-controls [data-act="channels"], .tv-channel-label { grid-column: 3; }
+.tv-controls [data-act="pip"] { grid-column: 4; }
+.tv-controls [data-act="full"] { grid-column: 5; }
+.tv-channel-trigger { font-size: 11px; font-weight: 700; }
+.tv-channel-symbol { display: flex; align-items: center; gap: 3px; }
+.tv-channel-symbol svg:last-child { width: 12px; height: 12px; }
+.tv-channel-label { font-size: 11px; color: #cbd5e1; text-align: center; }
+.tv-controls [data-role="sound-icon"] { display: flex; }
 .tv-resume {
   display: block; width: 100%; min-height: 32px; border: 0;
   border-radius: 6px; background: #edf4fc; color: #174f82;

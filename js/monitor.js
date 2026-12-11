@@ -104,7 +104,7 @@
       : '';
     var selector = this.mostrarCanales
       ? '<button type="button" class="tv-btn tv-channel-trigger" data-act="channels" aria-haspopup="dialog" aria-expanded="false" aria-label="Elegir canal">' +
-          ICON.channels + '<span>Canales</span>' + ICON.down + '</button>'
+          '<span class="tv-channel-symbol">' + ICON.channels + ICON.down + '</span><span>Canales</span></button>'
       : '<span class="tv-channel-label">Monitor TV</span>';
 
     this.root.innerHTML =
@@ -124,10 +124,10 @@
         '</div>' +
         '<button type="button" class="tv-resume" data-act="resume" hidden>▶ Reproducir señal</button>' +
         '<div class="tv-controls">' +
-          '<button type="button" class="tv-btn" data-act="sound" aria-label="Activar sonido">' + ICON.muted + '</button>' +
+          '<button type="button" class="tv-btn" data-act="sound" aria-label="Activar sonido">' + '<span data-role="sound-icon">' + ICON.muted + '</span><span>Audio</span></button>' +
           selector +
-          '<button type="button" class="tv-btn" data-act="pip" aria-label="Monitor flotante" aria-pressed="false" title="Monitor flotante" hidden style="display:none">' + ICON.pip + '</button>' +
-          '<button type="button" class="tv-btn" data-act="full" aria-label="Pantalla completa">' + ICON.full + '</button>' +
+          '<button type="button" class="tv-btn" data-act="pip" aria-label="Monitor flotante" aria-pressed="false" title="Monitor flotante" hidden style="display:none">' + ICON.pip + '<span>Monitor</span></button>' +
+          '<button type="button" class="tv-btn" data-act="full" aria-label="Pantalla completa">' + ICON.full + '<span>Pantalla</span></button>' +
         '</div>' + menu +
       '</div>';
 
@@ -140,6 +140,7 @@
       stat: this.root.querySelector('[data-role="static"]'),
       now: this.root.querySelector('[data-role="now"]'),
       sound: this.root.querySelector('[data-act="sound"]'),
+      soundIcon: this.root.querySelector('[data-role="sound-icon"]'),
       pip: this.root.querySelector('[data-act="pip"]'),
       menu: this.root.querySelector('[data-role="options"]'),
       menuTrigger: this.root.querySelector('[data-act="channels"]'),
@@ -663,7 +664,7 @@
   Monitor.prototype.reflejarSilencio = function () {
     this.muted = true;
     if (this.el.sound) {
-      this.el.sound.innerHTML = ICON.muted;
+      this.el.soundIcon.innerHTML = ICON.muted;
       this.el.sound.classList.remove('on');
       this.el.sound.setAttribute('aria-label', 'Activar sonido');
     }
@@ -736,7 +737,7 @@
         if (!this.muted) m.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
       } catch (e) {}
     }
-    this.el.sound.innerHTML = this.muted ? ICON.muted : ICON.sound;
+    this.el.soundIcon.innerHTML = this.muted ? ICON.muted : ICON.sound;
     this.el.sound.classList.toggle('on', !this.muted);
     this.el.sound.setAttribute('aria-label', this.muted ? 'Activar sonido' : 'Silenciar');
   };
