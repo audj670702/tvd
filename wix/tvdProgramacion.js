@@ -141,6 +141,21 @@ async function configuracion(canal, eo) {
   return {habilitada: fila?.habilitada === true && Number.isInteger(dias) && dias >= 1 && dias <= 7, dias};
 }
 
+export async function leerProgramacion(cuenta, codigo) {
+  comprador(cuenta);
+  const canal = await obtenerCanal(codigo);
+  if (!canal || canal.enteOperador !== cuenta.eo.codigoContexto) {
+    throw new Error('PROGRAMACION_NO_AUTORIZADA');
+  }
+  const vigente = await programacionVigente(cuenta.eo);
+  const config = await configuracion(canal, cuenta.eo);
+  return {
+    planId: PLAN_PROGRAMACION, vigente,
+    habilitada: vigente && config.habilitada,
+    dias: Number.isInteger(config.dias) && config.dias >= 1 && config.dias <= 7 ? config.dias : 1
+  };
+}
+
 // Invocar únicamente después de resolver al administrador principal en tvdPanel.
 export async function guardarProgramacion(cuenta, codigo, datos) {
   const canal = await obtenerCanal(codigo);

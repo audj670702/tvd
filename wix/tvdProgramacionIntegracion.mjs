@@ -1,0 +1,30 @@
+const metodos = {
+  programacionEstado: 'leerProgramacion(c,args[0])',
+  programacionGuardar: 'guardarProgramacion(c,args[0],args[1])',
+  programacionCompraPreparar: 'prepararCompraProgramacion(c)',
+  programacionCompraVincular: 'vincularCompraProgramacion(c,args[0])'
+};
+
+function reemplazarUnaVez(codigo, ancla, reemplazo) {
+  if (codigo.split(ancla).length !== 2) {
+    throw new Error('No se encontró un punto de integración único: ' + ancla);
+  }
+  return codigo.replace(ancla, () => reemplazo);
+}
+
+export function integrarPanelProgramacion(codigo) {
+  const entrada = 'export const tvdEOEjecutar=webMethod';
+  const posicion = codigo.indexOf(entrada);
+  if (posicion < 0) throw new Error('No se encontró tvdEOEjecutar.');
+  const previo = codigo.slice(0, posicion);
+  let ejecutor = codigo.slice(posicion);
+  const nombres = Object.keys(metodos).map(nombre => "'" + nombre + "'").join(',');
+  ejecutor = reemplazarUnaVez(ejecutor, "const permitidos=['audienciaEstado'",
+    "const permitidos=[" + nombres + ",'audienciaEstado'");
+  const ancla = " if(metodo==='audienciaEstado')return audRecuperarCompra(c);";
+  const acciones = Object.entries(metodos).map(([nombre, operacion]) =>
+    " if(metodo==='" + nombre + "')return " + operacion + ';').join('\n');
+  ejecutor = reemplazarUnaVez(ejecutor, ancla, acciones + '\n' + ancla);
+  return "import { leerProgramacion, guardarProgramacion, prepararCompraProgramacion, vincularCompraProgramacion } from 'backend/tvdProgramacion';\n"
+    + previo + ejecutor;
+}
