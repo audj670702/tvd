@@ -621,3 +621,9 @@ body.cfcx-tv-fs .tv-fs-close { z-index: 10000; }
 .tv-schedule ul { max-height: 14rem; overflow: auto; margin: 0; padding-left: 1.25rem; }
 .tv-schedule li { padding-block: 4px; font-size: 12px; }
 .tv-schedule [role="status"] { margin: 6px 0; font-size: 11px; }
+.tv-schedule [hidden] { display: none; }
+.tv-schedule input { width: auto; max-width: calc(100% - 40px); }
+.tv-schedule select { display: block; max-width: 100%; margin-top: 6px; }
+.tv-schedule select[hidden] { display: none; }
+.tv-schedule summary { cursor: pointer; }
+.tv-schedule details ul { max-height: none; }

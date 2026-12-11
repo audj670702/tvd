@@ -133,6 +133,8 @@
         '</div>' + menu +
         '<section class="tv-schedule" data-role="schedule" aria-label="Programación del canal" hidden>' +
           '<input type="search" aria-label="Buscar programa" placeholder="Buscar programa">' +
+          '<button type="button" data-act="clear-schedule" hidden aria-label="Limpiar búsqueda">×</button>' +
+          '<select aria-label="Fecha de transmisión"></select>' +
           '<p role="status"></p><ul></ul>' +
         '</section>' +
       '</div>';
@@ -167,6 +169,12 @@
       var action = button.getAttribute('data-act');
       if (action === 'sound') self.alternarSonido();
       else if (action === 'schedule') self.alternarProgramacion();
+      else if (action === 'clear-schedule') {
+        var buscador = self.el.schedule.querySelector('input');
+        buscador.value = '';
+        self.pintarProgramacion();
+        buscador.focus();
+      }
       else if (action === 'channels') self.alternarMenu();
       else if (action === 'close-menu') self.cerrarMenu();
       else if (action === 'pip') self.alternarPiP();
@@ -186,6 +194,9 @@
     };
     this.root.addEventListener('click', this.onClick);
     this.el.schedule.querySelector('input').addEventListener('input', function () {
+      self.pintarProgramacion();
+    });
+    this.el.schedule.querySelector('select').addEventListener('change', function () {
       self.pintarProgramacion();
     });
     if (this.el.channelSearch) this.el.channelSearch.addEventListener('input', function () { self.pintarMenu(); });
@@ -479,22 +490,66 @@
     this.el.scheduleButton.setAttribute('aria-expanded', 'false');
   };
 
+  var zonaProgramacion = 'America/Mexico_City';
+  var fechaProgramacion = new Intl.DateTimeFormat('es-MX', {
+    timeZone: zonaProgramacion, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+  });
+  var horaProgramacion = new Intl.DateTimeFormat('es-MX', {
+    timeZone: zonaProgramacion, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+
   Monitor.prototype.pintarProgramacion = function () {
     var panel = this.el.schedule;
     var filtro = textoFiltro(panel.querySelector('input').value);
-    var lista = panel.querySelector('ul');
-    var formato = new Intl.DateTimeFormat('es-MX', {
-      timeZone: 'America/Mexico_City', weekday: 'short', hour: 'numeric', minute: '2-digit'
-    });
-    var coincidencias = this._transmisiones.filter(function (evento) {
-      return textoFiltro(evento.titulo).includes(filtro) && Number.isFinite(Date.parse(evento.inicio));
-    });
-    lista.replaceChildren(...coincidencias.map(function (evento) {
+    var selector = panel.querySelector('select');
+    var seleccion = selector.value;
+    var porFecha = new Map();
+    for (var evento of this._transmisiones) {
+      if (!Number.isFinite(Date.parse(evento.inicio))) continue;
+      var fecha = fechaProgramacion.format(new Date(evento.inicio));
+      if (!porFecha.has(fecha)) porFecha.set(fecha, []);
+      porFecha.get(fecha).push(evento);
+    }
+
+    selector.replaceChildren();
+    for (var fecha of porFecha.keys()) selector.add(new Option(fecha, fecha));
+    if (porFecha.has(seleccion)) selector.value = seleccion;
+    selector.hidden = !!filtro || !porFecha.size;
+    panel.querySelector('[data-act="clear-schedule"]').hidden = !filtro;
+
+    var fragmento = document.createDocumentFragment();
+    function filaHora(evento, mostrarFecha) {
       var fila = document.createElement('li');
-      fila.textContent = formato.format(new Date(evento.inicio)) + ' · ' + evento.titulo;
+      var inicio = new Date(evento.inicio);
+      fila.textContent = mostrarFecha
+        ? fechaProgramacion.format(inicio) + ' · ' + horaProgramacion.format(inicio)
+        : horaProgramacion.format(inicio) + ' · ' + evento.titulo;
       return fila;
-    }));
-    panel.querySelector('[role="status"]').textContent = coincidencias.length
+    }
+    if (filtro) {
+      var grupos = new Map();
+      for (var evento of this._transmisiones) {
+        if (!Number.isFinite(Date.parse(evento.inicio)) || !textoFiltro(evento.titulo).includes(filtro)) continue;
+        if (!grupos.has(evento.contenidoId)) grupos.set(evento.contenidoId, []);
+        grupos.get(evento.contenidoId).push(evento);
+      }
+      for (var repeticiones of grupos.values()) {
+        var fila = document.createElement('li');
+        var detalle = document.createElement('details');
+        var titulo = document.createElement('summary');
+        var horarios = document.createElement('ul');
+        titulo.textContent = repeticiones[0].titulo + ' (' + repeticiones.length + ')';
+        for (var evento of repeticiones) horarios.append(filaHora(evento, true));
+        detalle.append(titulo, horarios);
+        fila.append(detalle);
+        fragmento.append(fila);
+      }
+    } else {
+      for (var evento of porFecha.get(selector.value) || []) fragmento.append(filaHora(evento, false));
+    }
+    var tieneResultados = fragmento.hasChildNodes();
+    panel.querySelector('ul').replaceChildren(fragmento);
+    panel.querySelector('[role="status"]').textContent = tieneResultados
       ? 'Hora del centro de México. La programación puede cambiar sin previo aviso.'
       : 'No hay programas para mostrar.';
   };
@@ -509,6 +564,8 @@
     var panel = this.el.schedule;
     var estado = panel.querySelector('[role="status"]');
     panel.querySelector('ul').replaceChildren();
+    panel.querySelector('select').hidden = true;
+    panel.querySelector('[data-act="clear-schedule"]').hidden = true;
     panel.hidden = false;
     this.el.scheduleButton.setAttribute('aria-expanded', 'true');
     estado.textContent = 'Cargando programación…';
