@@ -1,0 +1,11 @@
+(function () {
+  var params = new URLSearchParams(location.hash.slice(1));
+  var ruta = params.get('regreso');
+  if (!ruta || !/^\/(?!\/)/.test(ruta)) return;
+  var regreso;
+  try { regreso = new URL(ruta, location.origin); } catch (_) { return; }
+  if (regreso.origin !== location.origin || !['/', '/index.html'].includes(regreso.pathname)) return;
+  var enlace = document.getElementById('regresar');
+  enlace.href = regreso.href;
+  enlace.hidden = false;
+})();

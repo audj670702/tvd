@@ -296,6 +296,8 @@
     var url = new URL(base);
     url.searchParams.set('canal', solicitud.codigo);
     url.searchParams.set('ocurrencia', solicitud.ocurrenciaId);
+    // El canal que emite y la cuenta desde la que se consulta son datos distintos.
+    url.searchParams.set('regreso', location.pathname + location.search + location.hash);
     var contexto = window.TVD_CONTEXTO.resolver(location.search, window.TVD_CONFIG);
     if (contexto.eo) url.searchParams.set('eo', contexto.eo);
     var ventana = window.open(url.href, '_blank', 'popup,width=520,height=660');
