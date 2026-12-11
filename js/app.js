@@ -294,15 +294,19 @@
   async function operarCalendario(solicitud) {
     var url = new URL('tvdAvisoConexion', window.TVD_CONFIG.avisosInicioUrl);
     var opciones = {credentials: 'include', cache: 'no-store'};
-    if (solicitud) {
+    var sesion = sessionStorage.getItem('tvd-calendar-sesion');
+    if (solicitud || sesion) {
+      solicitud = solicitud || {accion: 'estado'};
       var contexto = window.TVD_CONTEXTO.resolver(location.search, window.TVD_CONFIG);
       opciones.method = 'POST';
-      opciones.body = JSON.stringify({...solicitud, contexto: contexto.eo});
+      opciones.body = JSON.stringify({...solicitud, sesion: sesion, contexto: contexto.eo});
     }
     var respuesta = await fetch(url, opciones);
     if (respuesta.status === 401) return {conectado: false};
     if (!respuesta.ok) throw new Error('CALENDARIO_NO_DISPONIBLE');
-    return respuesta.json();
+    var resultado = await respuesta.json();
+    if (solicitud?.accion === 'desconectar') sessionStorage.removeItem('tvd-calendar-sesion');
+    return resultado;
   }
 
   function conectarCalendario(solicitud) {
@@ -319,8 +323,12 @@
     url.searchParams.set('regreso', regreso.pathname + regreso.search + regreso.hash);
     var contexto = window.TVD_CONTEXTO.resolver(location.search, window.TVD_CONFIG);
     if (contexto.eo) url.searchParams.set('eo', contexto.eo);
-    var ventana = window.open(url.href, '_blank', 'popup,width=520,height=660');
+    var ventana = window.open('about:blank', '_blank', 'popup,width=520,height=660');
     if (!ventana) return Promise.reject(new Error('AVISO_VENTANA_BLOQUEADA'));
+    var aHex = function (bytes) {
+      return Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+    };
+    var prueba = aHex(crypto.getRandomValues(new Uint8Array(32)));
     return new Promise(function (resolver, rechazar) {
       var canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel('tvd-aviso-' + intento) : null;
       if (canal) canal.onmessage = function (evento) {
@@ -336,7 +344,14 @@
         ventana.close();
         var tipo = resultado.get('resultado');
         var id = resultado.get('id');
-        if (tipo === 'guardado' && id === 'tvd' + solicitud?.ocurrenciaId) resolver({conectado: true, id: id});
+        if (tipo === 'autorizar') {
+          operarCalendario({accion: 'completar', estado: resultado.get('estado'),
+            codigo: resultado.get('codigo'), prueba: prueba}).then(function (confirmacion) {
+            if (!confirmacion?.conectado || !confirmacion.sesion) throw new Error('CALENDARIO_NO_CONFIRMADO');
+            sessionStorage.setItem('tvd-calendar-sesion', confirmacion.sesion);
+            resolver({conectado: true, id: confirmacion.id});
+          }).catch(rechazar);
+        } else if (tipo === 'guardado' && id === 'tvd' + solicitud?.ocurrenciaId) resolver({conectado: true, id: id});
         else if (tipo === 'conectado' || tipo === 'aviso-error') resolver({conectado: true});
         else if (tipo === 'cancelado') resolver({conectado: false, cancelado: true});
         else rechazar(new Error('CALENDARIO_NO_CONFIRMADO'));
@@ -359,6 +374,14 @@
           rechazar(new Error('AVISO_VENTANA_CERRADA'));
         }
       }, 1000);
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(prueba)).then(function (huella) {
+        url.searchParams.set('prueba', aHex(new Uint8Array(huella)));
+        ventana.location = url.href;
+      }).catch(function (error) {
+        terminar();
+        ventana.close();
+        rechazar(error);
+      });
       var vence = setTimeout(function () {
         terminar();
         ventana.close();

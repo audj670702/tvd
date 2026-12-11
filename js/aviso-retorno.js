@@ -11,6 +11,7 @@
     var canal = new BroadcastChannel('tvd-aviso-' + intento);
     canal.postMessage(params.toString());
     canal.close();
+    if (params.has('codigo')) history.replaceState(null, '', location.pathname);
   }
   var enlace = document.getElementById('regresar');
   enlace.href = regreso.href;

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'crypto';
+import { leerEstadoProgramacion } from 'backend/tvdProgramacionOAuthEstado';
 import wixData from 'wix-data';
 import { agregarEmisionAlCalendario } from 'backend/tvdProgramacionCalendar';
 import { response } from 'wix-http-functions';
@@ -48,8 +49,9 @@ function regresoValido(valor) {
 function terminar(resultado, estado, regreso) {
   const destino = new URL('/aviso-retorno.html', ORIGEN_MONITOR);
   destino.hash = new URLSearchParams({
-    resultado: resultado.id ? 'guardado' : resultado.avisoFallido ? 'aviso-error' : resultado.conectado ? 'conectado' : resultado.cancelado ? 'cancelado' : 'error',
+    resultado: resultado.retorno ? 'autorizar' : resultado.id ? 'guardado' : resultado.avisoFallido ? 'aviso-error' : resultado.conectado ? 'conectado' : resultado.cancelado ? 'cancelado' : 'error',
     ...(resultado.id ? {id: resultado.id} : {}),
+    ...(resultado.retorno ? {estado: resultado.retorno.state, codigo: resultado.retorno.code} : {}),
     ...(regreso ? {regreso} : {})
   }).toString();
   const headers = {
@@ -63,17 +65,17 @@ function terminar(resultado, estado, regreso) {
 }
 
 export async function get_tvdAvisoInicio(request) {
-  const {canal, eo, ocurrencia, regreso: solicitado} = request.query || {};
+  const {canal, eo, ocurrencia, prueba, regreso: solicitado} = request.query || {};
   const regreso = regresoValido(solicitado);
   try {
-    const sesion = randomBytes(32).toString('hex');
+    if (!HEX.test(prueba || '') || !regreso) return terminar({error: true}, undefined, regreso);
     const flujo = await flujoGoogle();
-    const destino = await flujo.iniciar({codigo: canal, contexto: eo, ocurrenciaId: ocurrencia}, sesion);
+    const destino = await flujo.iniciar({codigo: canal, contexto: eo, ocurrenciaId: ocurrencia, regreso}, prueba);
     const estado = new URL(destino).searchParams.get('state');
     if (!HEX.test(estado || '')) throw new Error('PROGRAMACION_OAUTH_ESTADO_INVALIDO');
     return response({
       status: 302,
-      headers: {Location: destino, 'Cache-Control': 'no-store', 'Set-Cookie': cookie(estado, sesion + (regreso ? "." + encodeURIComponent(regreso) : ""), 600)}
+      headers: {Location: destino, 'Cache-Control': 'no-store'}
     });
   } catch {
     return terminar({error: true}, undefined, regreso);
@@ -85,23 +87,12 @@ export async function get_tvdAvisoRetorno(request) {
   if (!HEX.test(state || '')) return terminar({error: true});
   let regreso = '';
   try {
-    const [sesion, ...ruta] = (leerCookie(request, nombreCookie(state)) || '').split('.');
-    regreso = regresoValido(decodeURIComponent(ruta.join('.')));
-    if (!HEX.test(sesion || '')) return terminar({error: true}, state);
-    const flujo = await flujoGoogle();
-    const resultado = await flujo.completar({state, code, error}, sesion);
-    if (!resultado.conexion) return terminar(resultado, state, regreso);
-    const clave = randomBytes(32).toString('hex');
-    const anterior = await buscarConexion(request);
-    if (anterior) await wixData.remove(CONEXIONES, anterior._id, ESCRITURA);
-    await wixData.insert(CONEXIONES, {
-      _id: idConexion(clave), ...resultado.conexion,
-      vence: new Date(Date.now() + resultado.segundos * 1000)
-    }, ESCRITURA);
-    return terminar({
-      id: resultado.id, conectado: true, avisoFallido: resultado.avisoFallido,
-      cookie: cookieConexion(clave, resultado.segundos)
-    }, state, regreso);
+    const intento = await leerEstadoProgramacion(state);
+    regreso = regresoValido(intento.regreso);
+    if (!regreso) return terminar({error: true}, state);
+    if (error) return terminar({cancelado: true}, state, regreso);
+    if (typeof code !== 'string' || !code || code.length > 4096) return terminar({error: true}, state, regreso);
+    return terminar({retorno: {state, code}}, state, regreso);
   } catch {
     return terminar({error: true}, state, regreso);
   }
@@ -119,8 +110,8 @@ function cookieConexion(clave, segundos) {
   return COOKIE_CONEXION + '=' + clave + '; Path=/; Max-Age=' + segundos + '; Secure; HttpOnly; SameSite=Lax';
 }
 
-async function buscarConexion(request) {
-  const clave = leerCookie(request, COOKIE_CONEXION);
+async function buscarConexion(request, prueba) {
+  const clave = prueba || leerCookie(request, COOKIE_CONEXION);
   if (!HEX.test(clave || '')) return null;
   const {items} = await wixData.query(CONEXIONES).eq('_id', idConexion(clave)).limit(1)
     .find({suppressAuth: true, consistentRead: true});
@@ -160,7 +151,21 @@ export async function post_tvdAvisoConexion(request) {
   if (!origenMonitor(request)) return responderConexion(403, {});
   try {
     const solicitud = JSON.parse(await request.body.text());
-    const conexion = await buscarConexion(request);
+    if (solicitud.accion === 'completar') {
+      if (!HEX.test(solicitud.prueba || '')) return responderConexion(400, {});
+      const flujo = await flujoGoogle();
+      const resultado = await flujo.completar({state: solicitud.estado, code: solicitud.codigo}, solicitud.prueba);
+      const clave = randomBytes(32).toString('hex');
+      await wixData.insert(CONEXIONES, {
+        _id: idConexion(clave), ...resultado.conexion,
+        vence: new Date(Date.now() + resultado.segundos * 1000)
+      }, ESCRITURA);
+      return responderConexion(200, {conectado: true, id: resultado.id, sesion: clave});
+    }
+    const conexion = await buscarConexion(request, solicitud.sesion);
+    if (solicitud.accion === 'estado') {
+      return responderConexion(200, {conectado: Date.parse(conexion?.vence) > Date.now()});
+    }
     if (solicitud.accion === 'desconectar') {
       if (conexion) await wixData.remove(CONEXIONES, conexion._id, ESCRITURA);
       return responderConexion(200, {conectado: false}, cookieConexion('', 0));

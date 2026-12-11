@@ -13,9 +13,9 @@ function hash(valor) {
   return createHash('sha256').update(valor).digest('hex');
 }
 
-export async function iniciarEstadoProgramacion(solicitud, sesion) {
+export async function iniciarEstadoProgramacion(solicitud, sesionHash) {
   const {codigo, contexto, ocurrenciaId} = solicitud || {};
-  if (!HEX.test(sesion || '') || (ocurrenciaId && !HEX.test(ocurrenciaId))) {
+  if (!HEX.test(sesionHash || '') || (ocurrenciaId && !HEX.test(ocurrenciaId))) {
     throw new Error('PROGRAMACION_AVISO_INVALIDO');
   }
   if (ocurrenciaId) {
@@ -29,21 +29,31 @@ export async function iniciarEstadoProgramacion(solicitud, sesion) {
   const verificador = randomBytes(32).toString('base64url');
   const desafio = createHash('sha256').update(verificador).digest('base64url');
   await wixData.insert(ESTADOS, {
-    _id: hash(estado), sesionHash: hash(sesion), verificador,
+    _id: hash(estado), sesionHash, verificador,
+    regreso: solicitud.regreso || '',
     codigo: codigo || '', contexto: contexto || '', ocurrenciaId: ocurrenciaId || '',
     vence: new Date(Date.now() + VIGENCIA)
   }, ESCRITURA);
   return {estado, desafio};
 }
 
+export async function leerEstadoProgramacion(estado) {
+  if (!HEX.test(estado || '')) throw new Error('PROGRAMACION_OAUTH_ESTADO_INVALIDO');
+  const {items} = await wixData.query(ESTADOS).eq('_id', hash(estado)).limit(1).find(LECTURA);
+  const fila = items[0];
+  if (!fila || !(Date.parse(fila.vence) > Date.now())) {
+    throw new Error('PROGRAMACION_OAUTH_ESTADO_INVALIDO');
+  }
+  return fila;
+}
+
 export async function consumirEstadoProgramacion(estado, sesion) {
   if (!HEX.test(estado || '') || !HEX.test(sesion || '')) {
     throw new Error('PROGRAMACION_OAUTH_ESTADO_INVALIDO');
   }
-  const id = hash(estado);
-  const {items} = await wixData.query(ESTADOS).eq('_id', id).limit(1).find(LECTURA);
-  const fila = items[0];
-  if (!fila || !HEX.test(fila.sesionHash || '') || !(Date.parse(fila.vence) > Date.now())
+  const fila = await leerEstadoProgramacion(estado);
+  const id = fila._id;
+  if (!HEX.test(fila.sesionHash || '')
     || !timingSafeEqual(Buffer.from(fila.sesionHash, 'hex'), Buffer.from(hash(sesion), 'hex'))) {
     throw new Error('PROGRAMACION_OAUTH_ESTADO_INVALIDO');
   }
