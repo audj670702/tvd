@@ -303,7 +303,22 @@
     }
     var respuesta = await fetch(url, opciones);
     if (respuesta.status === 401) return {conectado: false};
-    if (!respuesta.ok) throw new Error('CALENDARIO_NO_DISPONIBLE');
+    if (!respuesta.ok) {
+      var error = await respuesta.json().catch(function () { return {}; });
+      var mensajes = {
+        PROGRAMACION_OAUTH_CLIENTE_RECHAZADO: 'Google rechazó la configuración de TV Digital.',
+        PROGRAMACION_OAUTH_CODIGO_RECHAZADO: 'Google no aceptó esta autorización. Vuelve a conectar.',
+        PROGRAMACION_OAUTH_RETORNO_RECHAZADO: 'Google rechazó la dirección de retorno de TV Digital.',
+        PROGRAMACION_OAUTH_PERMISO_FALTANTE: 'Google no concedió el permiso de Calendar. Vuelve a conectar y acepta ese permiso.',
+        PROGRAMACION_GOOGLE_IDENTIDAD_NO_VERIFICADA: 'Google no pudo confirmar la cuenta elegida.',
+        PROGRAMACION_CALENDARIO_NO_DISPONIBLE: 'Google autorizó la cuenta, pero no se pudo preparar el calendario de TV Digital.',
+        PROGRAMACION_CALENDARIO_NO_VERIFICADO: 'Google no confirmó la creación del calendario de TV Digital.',
+        PROGRAMACION_CALENDARIO_PENDIENTE: 'La creación del calendario de TV Digital sigue pendiente.',
+        PROGRAMACION_OAUTH_ESTADO_INVALIDO: 'El intento de conexión venció o ya se utilizó. Vuelve a conectar.'
+      };
+      var mensaje = Object.prototype.hasOwnProperty.call(mensajes, error.motivo) ? mensajes[error.motivo] : '';
+      throw Object.assign(new Error('CALENDARIO_NO_DISPONIBLE'), {mensajeVisible: mensaje});
+    }
     var resultado = await respuesta.json();
     if (solicitud?.accion === 'desconectar') sessionStorage.removeItem('tvd-calendar-sesion');
     return resultado;
@@ -341,7 +356,6 @@
       }
       function confirmar(resultado) {
         terminar();
-        ventana.close();
         var tipo = resultado.get('resultado');
         var id = resultado.get('id');
         if (tipo === 'autorizar') {
@@ -349,6 +363,7 @@
             codigo: resultado.get('codigo'), prueba: prueba}).then(function (confirmacion) {
             if (!confirmacion?.conectado || !confirmacion.sesion) throw new Error('CALENDARIO_NO_CONFIRMADO');
             sessionStorage.setItem('tvd-calendar-sesion', confirmacion.sesion);
+            ventana.close();
             resolver({conectado: true, id: confirmacion.id});
           }).catch(rechazar);
         } else if (tipo === 'guardado' && id === 'tvd' + solicitud?.ocurrenciaId) resolver({conectado: true, id: id});

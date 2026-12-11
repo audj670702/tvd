@@ -1,5 +1,14 @@
 (function () {
   var params = new URLSearchParams(location.hash.slice(1));
+  var estado = document.getElementById('estado-retorno');
+  var resultado = params.get('resultado');
+  if (resultado === 'autorizar') {
+    estado.textContent = 'Google devolvió la autorización. Vuelve al monitor para ver si se completó la conexión.';
+  } else if (resultado === 'cancelado') {
+    estado.textContent = 'La autorización de Google Calendar se canceló.';
+  } else if (resultado === 'error') {
+    estado.textContent = 'TV Digital no pudo recibir la autorización de Google Calendar.';
+  }
   var ruta = params.get('regreso');
   if (!ruta || !/^\/(?!\/)/.test(ruta)) return;
   var regreso;

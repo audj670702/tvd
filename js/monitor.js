@@ -675,9 +675,9 @@
       } else {
         mensaje = 'Google Calendar conectado.';
       }
-    } catch {
+    } catch (error) {
       if (consulta === this._consultaProgramacion) this.avisoPendiente = null;
-      mensaje = conectar ? 'No se pudo conectar con Google Calendar.' : 'No se pudo completar la solicitud. Vuelve a intentarlo.';
+      mensaje = error.mensajeVisible || (conectar ? 'No se pudo conectar con Google Calendar.' : 'No se pudo completar la solicitud. Vuelve a intentarlo.');
     } finally {
       this.calendarioOcupado = false;
       if (consulta === this._consultaProgramacion && this.el.schedule.open) {
