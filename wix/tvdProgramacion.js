@@ -4,7 +4,7 @@ import { orders } from 'wix-pricing-plans.v2';
 import { elevate } from 'wix-auth';
 import { forbidden, ok, serverError } from 'wix-http-functions';
 import {
-  OPC, calcularLineaDeTiempo, idYoutube, obtenerCanal, resolverEOAppPublica,
+  COL, OPC, calcularLineaDeTiempo, idYoutube, obtenerCanal, resolverEOAppPublica,
   estadoRecepcionCanal, listarCanalesPublicos
 } from 'backend/tvdNucleo';
 import { tvdVigenciaEO } from 'backend/tvdComercial';
@@ -126,11 +126,54 @@ export async function vincularCompraProgramacion(cuenta, datos) {
   return {vigente: await programacionVigente(cuenta.eo)};
 }
 
-export async function programacionPublicaHabilitada(canal) {
-  const propietaria = await cuentaPorContexto(canal.enteOperador);
-  if (!propietaria) return false;
-  const config = await configuracion(canal, propietaria);
-  return config.habilitada && await programacionVigente(propietaria);
+async function consultarPorLotes(coleccion, campo, valores) {
+  const items = [];
+  for (let inicio = 0; inicio < valores.length; inicio += 50) {
+    let pagina = await wixData.query(coleccion).hasSome(campo, valores.slice(inicio, inicio + 50))
+      .limit(100).find(OPC);
+    items.push(...pagina.items);
+    while (pagina.hasNext()) {
+      pagina = await pagina.next();
+      items.push(...pagina.items);
+    }
+  }
+  return items;
+}
+
+export async function agregarDisponibilidadProgramacion(oferta) {
+  if (!oferta.length) return oferta;
+  try {
+    const canales = await consultarPorLotes(COL.CANALES, 'codigo', [...new Set(oferta.map(c => c.codigo))]);
+    const activos = canales.filter(canal => canal.activo === true);
+    const ajustes = await consultarPorLotes(CONFIG, '_id', activos.map(canal => canal._id));
+    const configurados = new Map(ajustes
+      .filter(fila => fila.habilitada === true && Number.isInteger(fila.dias) && fila.dias >= 1 && fila.dias <= 7)
+      .map(fila => [fila._id, fila]));
+    const cuentas = new Map();
+    const habilitados = new Set();
+
+    for (const canal of activos) {
+      const config = configurados.get(canal._id);
+      if (!config) continue;
+      if (!cuentas.has(canal.enteOperador)) {
+        // Una consulta de suscripción por cuenta propietaria, incluso en canales compartidos.
+        const propietaria = await cuentaPorContexto(canal.enteOperador);
+        let vigente = false;
+        try {
+          vigente = !!propietaria && await programacionVigente(propietaria);
+        } catch (error) {
+          console.warn('TVD Programación: vigencia no disponible', error?.message);
+        }
+        cuentas.set(canal.enteOperador, {propietaria, vigente});
+      }
+      const {propietaria, vigente} = cuentas.get(canal.enteOperador);
+      if (vigente && propietaria._id === config.eoId) habilitados.add(canal.codigo);
+    }
+    return oferta.map(canal => ({...canal, programacionPublica: habilitados.has(canal.codigo)}));
+  } catch (error) {
+    console.warn('TVD Programación: disponibilidad no disponible', error?.message);
+    return oferta.map(canal => ({...canal, programacionPublica: false}));
+  }
 }
 
 async function configuracion(canal, eo) {

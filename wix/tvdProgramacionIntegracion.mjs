@@ -49,3 +49,22 @@ export function integrarHttpAvisos(codigo) {
     + '\n\nexport function get_tvdAvisoInicio(request) { return avisoInicio(request); }'
     + '\nexport function get_tvdAvisoRetorno(request) { return avisoRetorno(request); }\n';
 }
+
+export function integrarCatalogoProgramacion(codigo) {
+  const comienzo = codigo.search(/export\s+(?:async\s+)?function\s+get_tvdCanales\b/);
+  if (comienzo < 0 || codigo.includes('agregarDisponibilidadProgramacion')) {
+    throw new Error('El catálogo público no coincide con el contrato de Programación.');
+  }
+  const resto = codigo.slice(comienzo + 1).search(/\nexport\s+/);
+  if (resto < 0) throw new Error('No se encontró el final de get_tvdCanales.');
+  const fin = comienzo + 1 + resto;
+  const seccion = codigo.slice(comienzo, fin);
+  const ancla = 'canales:oferta.canales';
+  if (seccion.split(ancla).length !== 3) {
+    throw new Error('No se encontraron las dos respuestas del catálogo público.');
+  }
+  return "import { agregarDisponibilidadProgramacion } from 'backend/tvdProgramacion';\n"
+    + codigo.slice(0, comienzo)
+    + seccion.replaceAll(ancla, 'canales:await agregarDisponibilidadProgramacion(oferta.canales)')
+    + codigo.slice(fin);
+}
