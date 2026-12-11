@@ -508,9 +508,11 @@
   };
 
   Monitor.prototype.cerrarProgramacion = function (devolverFoco) {
+    clearTimeout(this._actualizarProgramacion);
     this._consultaProgramacion?.abort();
     this._consultaProgramacion = null;
     this._transmisiones = [];
+    this._programacionRecibida = '';
     this.avisoPendiente = null;
     if (this.el.schedule.open) this.el.schedule.close();
     if (devolverFoco) this.el.scheduleButton.focus({preventScroll: true});
@@ -736,8 +738,13 @@
     this.consultarCalendario();
     this.el.scheduleButton.setAttribute('aria-expanded', 'true');
     estado.textContent = 'Cargando programación…';
+    await this.actualizarProgramacion(canal.codigo, consulta);
+  };
+
+  Monitor.prototype.actualizarProgramacion = async function (codigo, consulta) {
+    var estado = this.el.schedule.querySelector('[role="status"]');
     var url = new URL('tvdProgramacion', window.TVD_CONFIG.canalesPublicosUrl);
-    url.searchParams.set('canal', canal.codigo);
+    url.searchParams.set('canal', codigo);
     var contexto = window.TVD_CONTEXTO.resolver(location.search, window.TVD_CONFIG);
     if (contexto.eo) url.searchParams.set('eo', contexto.eo);
     try {
@@ -751,10 +758,25 @@
       if (!respuesta.ok) throw new Error('PROGRAMACION_NO_DISPONIBLE');
       var datos = await respuesta.json();
       if (consulta.signal.aborted) return;
-      this._transmisiones = Array.isArray(datos.transmisiones) ? datos.transmisiones : [];
-      this.pintarProgramacion();
+      var transmisiones = Array.isArray(datos.transmisiones) ? datos.transmisiones : [];
+      var recibido = JSON.stringify(transmisiones);
+      if (recibido !== this._programacionRecibida || estado.dataset.error) {
+        this._programacionRecibida = recibido;
+        this._transmisiones = transmisiones;
+        delete estado.dataset.error;
+        this.pintarProgramacion();
+      }
     } catch (error) {
-      if (!consulta.signal.aborted) estado.textContent = 'No se pudo consultar la programación.';
+      if (!consulta.signal.aborted) {
+        estado.dataset.error = 'true';
+        estado.textContent = this._transmisiones.length
+          ? 'No se pudo actualizar. Se muestra la última programación recibida.'
+          : 'No se pudo consultar la programación.';
+      }
+    } finally {
+      if (!consulta.signal.aborted) {
+        this._actualizarProgramacion = setTimeout(() => this.actualizarProgramacion(codigo, consulta), 15000);
+      }
     }
   };
 
