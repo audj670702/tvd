@@ -170,28 +170,33 @@ export async function guardarProgramacion(cuenta, codigo, datos) {
   return {habilitada, dias};
 }
 
+export async function consultarProgramacion(codigo, contexto) {
+  if (typeof codigo !== 'string' || !/^CH\d{2,}$/.test(codigo)) return null;
+  const canal = await obtenerCanal(codigo);
+  if (!canal || canal.activo !== true) return null;
+  if (contexto) {
+    const identidad = await resolverEOAppPublica(contexto);
+    const cuenta = await cuentaPorContexto(identidad.contexto.codigoContexto);
+    if (!cuenta || (canal.enteOperador !== cuenta.codigoContexto
+      && (!canal.eoCompartidas?.includes(cuenta.codigoContexto)
+        || estadoRecepcionCanal(canal, cuenta) !== 'HABILITADO'))) return null;
+  } else if (canal.publicarHub !== true) return null;
+
+  const propietaria = await cuentaPorContexto(canal.enteOperador);
+  if (!propietaria) return null;
+  const config = await configuracion(canal, propietaria);
+  if (!config.habilitada || !await programacionVigente(propietaria)) return null;
+
+  const ahora = new Date();
+  const transmisiones = await proyectarCanal(canal, ahora, config.dias);
+  return {canal: codigo, nombre: canal.nombre || codigo, transmisiones};
+}
+
 export async function get_tvdProgramacion(request) {
   try {
-    const {canal: codigo, eo: contexto} = request.query || {};
-    if (typeof codigo !== 'string' || !/^CH\d{2,}$/.test(codigo)) return denegada();
-    const canal = await obtenerCanal(codigo);
-    if (!canal || canal.activo !== true) return denegada();
-    if (contexto) {
-      const identidad = await resolverEOAppPublica(contexto);
-      const cuenta = await cuentaPorContexto(identidad.contexto.codigoContexto);
-      if (!cuenta || (canal.enteOperador !== cuenta.codigoContexto
-        && (!canal.eoCompartidas?.includes(cuenta.codigoContexto)
-          || estadoRecepcionCanal(canal, cuenta) !== 'HABILITADO'))) return denegada();
-    } else if (canal.publicarHub !== true) return denegada();
-
-    const propietaria = await cuentaPorContexto(canal.enteOperador);
-    if (!propietaria) return denegada();
-    const config = await configuracion(canal, propietaria);
-    if (!config.habilitada || !await programacionVigente(propietaria)) return denegada();
-
-    const ahora = new Date();
-    const transmisiones = await proyectarCanal(canal, ahora, config.dias);
-    return ok({headers, body: {canal: codigo, nombre: canal.nombre || codigo, transmisiones}});
+    const {canal, eo} = request.query || {};
+    const programa = await consultarProgramacion(canal, eo);
+    return programa ? ok({headers, body: programa}) : denegada();
   } catch (error) {
     console.error('TVD Programación', error);
     return serverError({headers, body: {codigo: 'PROGRAMACION_NO_DISPONIBLE'}});
