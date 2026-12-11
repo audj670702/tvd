@@ -514,6 +514,8 @@
     estado.textContent = 'Cargando programación…';
     var url = new URL('tvdProgramacion', window.TVD_CONFIG.canalesPublicosUrl);
     url.searchParams.set('canal', canal.codigo);
+    var contexto = window.TVD_CONTEXTO.resolver(location.search, window.TVD_CONFIG);
+    if (contexto.eo) url.searchParams.set('eo', contexto.eo);
     try {
       var respuesta = await fetch(url, {signal: consulta.signal});
       if (consulta.signal.aborted) return;
