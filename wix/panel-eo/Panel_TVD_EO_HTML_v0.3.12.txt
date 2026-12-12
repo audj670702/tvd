@@ -2604,6 +2604,7 @@ $('removeLogo').onclick=()=>{if(!ocupado&&propio()&&confirm('¿Quitar el logotip
 function iconoAccion(k,label){const id={edit:'edit',delete:'trash',toggle:'power',move:'up',live:'live'}[k]||'list';return '<svg aria-hidden="true"><use href="#i-'+id+'"/></svg><span>'+esc(label)+'</span>';}
 let parrillaDraft = null;
 let parrillaRevision = null;
+let parrillaFilasEdicion = [];
 let parrillaDraftId = 0;
 function parrillaEnEdicion() {
  return current==='programacion' && parrillaDraft?.canal===$('channel').value;
@@ -2643,7 +2644,7 @@ async function guardarParrillaDraft() {
   if(result?.ok!==true)throw Error(result?.mensaje||'No se pudo guardar la parrilla.');
   parrillaDraft=null;
   await cargar();
-  notify('Parrilla guardada.');
+  notify(result.desde>Date.now()?'Parrilla guardada. Se aplicará al terminar el video en curso.':'Parrilla guardada.');
   return true;
  }catch(error){
   if(parrillaDraft===draft)notify(error.message);
@@ -2680,7 +2681,7 @@ $('parrillaEdit').onclick=async()=>{
   return;
  }
  if(!parrillaRevision)return;
- parrillaDraft={canal:$('channel').value,revision:parrillaRevision,original:filas,rows:[...filas],edits:new Map()};
+ parrillaDraft={canal:$('channel').value,revision:parrillaRevision,original:parrillaFilasEdicion,rows:[...parrillaFilasEdicion],edits:new Map()};
  tabla();
 };
 window.addEventListener('beforeunload',event=>{
@@ -2752,7 +2753,7 @@ async function cargarVista(){
    pintarAhora();
    tabla();return;
   }
-  const r=await rpc('parrilla',[cod]);if(turno!==revision||peticion!==vistaRevision||cod!==$('channel').value)return;filas=r.filas||[];parrillaRevision=r.revisionParrilla||null;ahoraParrilla={...r,codigo:cod};pintarAhora();
+  const r=await rpc('parrilla',[cod]);if(turno!==revision||peticion!==vistaRevision||cod!==$('channel').value)return;filas=r.filas||[];parrillaRevision=r.revisionParrilla||null;parrillaFilasEdicion=r.filasEdicion||filas;ahoraParrilla={...r,codigo:cod};pintarAhora();
  }else if(current==='playlists'){
   const id=$('playlistSelect').value;seleccion=id;const r=id?await rpc('elementos',[id]):{elementos:[]};if(turno!==revision)return;elementos=r.elementos||[];
  }else{const r=await rpc('catalogo');if(turno!==revision)return;catalogo=r.catalogo||[];}
