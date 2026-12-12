@@ -6,7 +6,7 @@ export function seleccionarParrillaAlAire(estado, ahora) {
 }
 
 export async function prepararRevisionParrilla({
-  canalId, revision, filas, estado, heredadas, validarFuente, crearId, finVideo, ahora
+  canalId, revision, filas, estado, heredadas, validarFuente, crearId, finVideo, ahora, resolverCorte
 }) {
   const ultima = estado?.programada ?? heredadas;
   if (revision !== ultima.revision) {
@@ -37,9 +37,10 @@ export async function prepararRevisionParrilla({
     });
   }
 
-  const vigente = seleccionarParrillaAlAire(estado, ahora) ?? heredadas;
-  const limite = Number(finVideo);
-  const desde = Number.isFinite(limite) && limite > ahora ? limite : ahora;
+  const corte = resolverCorte ? await resolverCorte() : {ahora,finVideo};
+  const vigente = seleccionarParrillaAlAire(estado,corte.ahora) ?? heredadas;
+  const limite = Number(corte.finVideo);
+  const desde = Number.isFinite(limite) && limite > corte.ahora ? limite : corte.ahora;
   return {
     anterior: vigente,
     programada: {revision: crearId(), filas: nuevas, desde}
