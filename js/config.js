@@ -1,6 +1,6 @@
-/* TV Digital · Base CFCX · v0.4.26 */
+/* TV Digital · Base CFCX · v0.4.27 */
 window.TVD_CONFIG=Object.freeze({
-  version:'v0.4.26',app:'TVD',canalesPublicosUrl:'https://www.scad.mx/_functions/tvdCanales',
+  version:'v0.4.27',app:'TVD',canalesPublicosUrl:'https://www.scad.mx/_functions/tvdCanales',
   audienciaUrl:'https://www.scad.mx/_functions/tvdAudiencia',
   avisosInicioUrl:'https://www.scad.mx/_functions/tvdAvisoInicio',
   revistaApiUrl:'https://www.scad.mx/_functions/cfcxRevista',revistaInicialUrl:'./data/revista-inicial.json',

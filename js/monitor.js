@@ -544,11 +544,13 @@
   Monitor.prototype.pintarProgramacion = function () {
     var panel = this.el.schedule;
     var filtro = textoFiltro(panel.querySelector('input').value);
+    var emision = this._emisionCompartida;
     var selector = panel.querySelector('select');
     var seleccion = selector.value;
     var porFecha = new Map();
     var coincidencias = [];
     for (var evento of this._transmisiones) {
+      if (emision && evento.ocurrenciaId !== emision) continue;
       var inicio = new Date(evento.inicio);
       if (!Number.isFinite(inicio.getTime())) continue;
       var nombres = nombresEmision(evento);
@@ -562,10 +564,10 @@
     selector.replaceChildren();
     for (var fecha of porFecha.keys()) selector.add(new Option(fecha, fecha));
     if (porFecha.has(seleccion)) selector.value = seleccion;
-    selector.hidden = !!filtro || !porFecha.size;
+    selector.hidden = !!emision || !!filtro || !porFecha.size;
     panel.querySelector('[data-act="clear-schedule"]').hidden = !filtro;
 
-    var filas = filtro ? coincidencias : porFecha.get(selector.value) || [];
+    var filas = filtro && !emision ? coincidencias : porFecha.get(selector.value) || [];
     var fragmento = document.createDocumentFragment();
     for (var dato of filas) {
       var renglon = document.createElement('tr');
@@ -585,17 +587,17 @@
       renglon.classList.toggle('tv-schedule-pending', this.avisoPendiente?.ocurrenciaId === dato.evento.ocurrenciaId);
       var aviso = renglon.insertCell();
       if (this.operarCalendario && dato.evento.ocurrenciaId && dato.inicio.getTime() > Date.now()) {
-        aviso.append(this.crearControlAviso(dato.evento, dato.nombres[0]));
+        aviso.append(this.crearControlAviso(dato.evento, dato.nombres[0], !!emision));
       }
       fragmento.append(renglon);
     }
     panel.querySelector('tbody').replaceChildren(fragmento);
     panel.querySelector('[role="status"]').textContent = filas.length
       ? 'Hora del centro de México · Programación sujeta a cambios.'
-      : 'No hay programas para mostrar.';
+      : emision ? 'Esta emisión ya no figura en la programación del canal.' : 'No hay programas para mostrar.';
   };
 
-  Monitor.prototype.crearControlAviso = function (evento, programa) {
+  Monitor.prototype.crearControlAviso = function (evento, programa, mostrarEtiqueta) {
     var boton = document.createElement('button');
     var guardado = this.avisosRegistrados.has(evento.ocurrenciaId);
     boton.type = 'button';
@@ -603,7 +605,7 @@
     var pendiente = this.avisoPendiente?.ocurrenciaId === evento.ocurrenciaId;
     var etiqueta = guardado ? 'Aviso agregado' : pendiente ? (this.calendarioOcupado ? 'Guardando…' : 'Pendiente') : 'Avisarme';
     boton.innerHTML = guardado ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>' : ICON.schedule;
-    if (guardado || pendiente) {
+    if (guardado || pendiente || mostrarEtiqueta) {
       var texto = document.createElement('span');
       texto.textContent = etiqueta;
       boton.append(texto);
@@ -709,12 +711,16 @@
     }
   };
 
-  Monitor.prototype.alternarProgramacion = async function () {
+  Monitor.prototype.alternarProgramacion = async function (emision, avisarme) {
     var canal = this.canales[this.idx];
     if (this.el.schedule.open) { this.cerrarProgramacion(true); return; }
     if (!canal?.programacionPublica) return;
     var consulta = new AbortController();
     this._consultaProgramacion = consulta;
+    this._emisionCompartida = typeof emision === 'string' ? emision : null;
+    var buscador = this.el.schedule.querySelector('input');
+    buscador.value = '';
+    buscador.hidden = !!this._emisionCompartida;
     this._transmisiones = [];
     var panel = this.el.schedule;
     var estado = panel.querySelector('[role="status"]');
@@ -739,6 +745,9 @@
     this.el.scheduleButton.setAttribute('aria-expanded', 'true');
     estado.textContent = 'Cargando programación…';
     await this.actualizarProgramacion(canal.codigo, consulta);
+    if (avisarme && !consulta.signal.aborted && this._emisionCompartida) {
+      panel.querySelector('.tv-schedule-alert:not(:disabled)')?.focus();
+    }
   };
 
   Monitor.prototype.actualizarProgramacion = async function (codigo, consulta) {
