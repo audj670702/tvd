@@ -177,6 +177,9 @@
       fullClose: this.root.querySelector('[data-act="exit-full"]')
     };
 
+    if (this._superposiciones) this._superposiciones.destroy();
+    this._superposiciones = window.TVD_SUPERPOSICIONES ? new window.TVD_SUPERPOSICIONES.Capa(this.el.screen) : null;
+
     this.onClick = function (event) {
       var button = event.target.closest('button');
       if (!button || !self.root.contains(button)) return;
@@ -810,6 +813,7 @@
     this.el.osd.textContent = 'CH ' + c.numero;
     this.el.live.hidden = c.tipo !== 'hls';
     this.el.now.textContent = c.nombre;
+    this._superposiciones?.actualizar(c.superposiciones);
     this.pintarMenu();
 
     if (c.tipo === 'hls') this.montarHls(c);
@@ -1114,6 +1118,7 @@
       this.idx = nuevoIdx;
       if (!nuevos[nuevoIdx].programacionPublica) this.cerrarProgramacion();
       this.el.scheduleButton.hidden = !nuevos[nuevoIdx].programacionPublica;
+      this._superposiciones?.actualizar(nuevos[nuevoIdx].superposiciones);
       this.pintarMenu();
       return;
     }
@@ -1133,6 +1138,7 @@
   };
 
   Monitor.prototype.destroy = function () {
+    this._superposiciones?.destroy(); this._superposiciones = null;
     this.cerrarProgramacion();
     this.notificarAudiencia(false, true); this.onAudiencia = null;
     if (this._onYtMensaje) { window.removeEventListener('message', this._onYtMensaje); this._onYtMensaje = null; }
