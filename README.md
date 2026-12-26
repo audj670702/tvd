@@ -1,4 +1,8 @@
-# TV Digital · App HUB / EO · v0.3.7
+# TV Digital · App HUB / EO
+
+**Versión del código PWA en GitHub:** v0.4.28 (contraste de `js/config.js`, `index.html` y `service-worker.js` el 25-12-2026; publicación no comprobada).
+
+Antes de intervenir consultar [AGENTS.md](AGENTS.md), [biblioteca técnica](docs/README.md) y [premisas generales SYS](https://github.com/audj670702/scad-sys/blob/main/AGENTS.md). Este repositorio público contiene la PWA y entregas Wix históricas; no usar una entrega histórica como código vigente sin contraste.
 
 La app usa el modelo visual y las pantallas de CFCX: cabecera, tipografías, monitor, revista de Inicio, portadas/hemeroteca, Videoteca, Arcade, Mi app, temas y navegación inferior. `css/app.css` es una copia exacta del original. Las adaptaciones se concentran en identidad, fuentes públicas por contexto y el componente de dirección HUB/EO.
 
@@ -24,7 +28,9 @@ El portal comercial está separado en https://www.scad.mx/tvdigital y tiene su p
 - Cada dos minutos y al reactivar la pestaña se consulta el catálogo. Ante un error o revocación se retiran los canales previos del monitor.
 - La PWA conserva el enlace del modo y la identidad al instalarse. Validar la instalación en Safari/Chrome antes de anunciarla.
 
-## Conexión Wix existente
+## Conexión Wix · entregas históricas de referencia
+
+Las instrucciones de instalación y versiones siguientes documentan entregas anteriores; contrastar contra las fuentes actuales antes de ejecutarlas. No constituyen una orden de despliegue.
 
 Estas entregas ya están incluidas y no se sustituyen por archivos de frontend:
 
