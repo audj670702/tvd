@@ -1,6 +1,6 @@
 # TV Digital · App HUB / EO
 
-**Versión de esta actualización PWA:** v0.4.29. Base v0.4.28 verificada en producción el 28-12-2026; actualización de instalación preparada y publicación por comprobar.
+**Versión PWA publicada:** v0.4.29 (28-12-2026, verificada en HUB y EO017; instalación física Android/iPhone pendiente).
 
 Antes de intervenir consultar [AGENTS.md](AGENTS.md), [biblioteca técnica](docs/README.md) y [premisas generales SYS](https://github.com/audj670702/scad-sys/blob/main/AGENTS.md). Este repositorio público contiene la PWA y entregas Wix históricas; no usar una entrega histórica como código vigente sin contraste.
 
