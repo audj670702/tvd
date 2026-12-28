@@ -1,6 +1,6 @@
 # TV Digital · App HUB / EO
 
-**Versión del código PWA en GitHub:** v0.4.28 (contraste de `js/config.js`, `index.html` y `service-worker.js` el 25-12-2026; publicación no comprobada).
+**Versión de esta actualización PWA:** v0.4.29. Base v0.4.28 verificada en producción el 28-12-2026; actualización de instalación preparada y publicación por comprobar.
 
 Antes de intervenir consultar [AGENTS.md](AGENTS.md), [biblioteca técnica](docs/README.md) y [premisas generales SYS](https://github.com/audj670702/scad-sys/blob/main/AGENTS.md). Este repositorio público contiene la PWA y entregas Wix históricas; no usar una entrega histórica como código vigente sin contraste.
 
@@ -26,7 +26,7 @@ El portal comercial está separado en https://www.scad.mx/tvdigital y tiene su p
 - El monitor conserva su lógica HLS/YouTube y de programación sincronizada. Solo se neutraliza un texto que mencionaba CFCX.
 - Preferencias y tema separados por APP/EO o HUB. No se almacenan catálogos/permisos para reproducción sin conexión.
 - Cada dos minutos y al reactivar la pestaña se consulta el catálogo. Ante un error o revocación se retiran los canales previos del monitor.
-- La PWA conserva el enlace del modo y la identidad al instalarse. Validar la instalación en Safari/Chrome antes de anunciarla.
+- La PWA conserva el enlace HUB/EO y la identidad al instalarse. Adopta la [instalación transversal SYS](docs/README.md#instalación-pwa-transversal--v0429); sin instrucciones Android ni tutorial duplicado. Validar instalación física en Safari/Chrome antes de anunciarla.
 
 ## Conexión Wix · entregas históricas de referencia
 
@@ -94,3 +94,4 @@ La app envía sesiones anónimas a `/_functions/tvdAudiencia` únicamente cuando
 El servidor valida el contexto público EO/HUB, la disponibilidad comercial y el canal. Las señales se envían cada 30 segundos; una sesión sin señal durante 90 segundos deja de contar como activa. Los acumulados repetidos no suman tiempo dos veces y el incremento se limita al tiempo transcurrido en el servidor. El CMS privado `TVD_AudienciaSesiones` conserva una fila por reproducción. Solo el Panel EO autenticado y vigente consulta su empresa; devuelve datos agregados, nunca identificadores de visitantes. El resumen muestra espectadores simultáneos y reproducciones/tiempo de los últimos 30 días, con actualización cada 30 segundos. El monitor administrativo no instrumenta audiencia pública.
 
 La conexión Wix mantiene `tvdPublico.js`, `tvdPanel.web.js` y `http-functions.js` existentes. El fragmento de puente de audiencia está en `wix/audiencia/http-functions.txt`; no sustituye el archivo HTTP compartido. La medición empieza desde la publicación, sin reconstruir audiencia histórica.
+

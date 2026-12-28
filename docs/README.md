@@ -3,7 +3,7 @@
 Consultar [AGENTS](../AGENTS.md), [README](../README.md) y [SYS](https://github.com/audj670702/scad-sys/blob/main/AGENTS.md).
 
 ## Código cliente
-Instantánea de referencia: [63d4b70](https://github.com/audj670702/tvd/tree/63d4b70eb0c0f2871f1fe013dba4a89863c43102), consultada el 25-12-2026. `js/config.js`, `index.html` y `service-worker.js` coinciden en v0.4.28; publicación no comprobada. `package.json` indica 0.4.2; no debe usarse como versión visible de la PWA.
+Base previa de referencia: [63d4b70](https://github.com/audj670702/tvd/tree/63d4b70eb0c0f2871f1fe013dba4a89863c43102), consultada el 25-12-2026. `js/config.js`, `index.html` y `service-worker.js` coinciden en v0.4.28; publicación no comprobada. `package.json` indica 0.4.2; no debe usarse como versión visible de la PWA.
 
 | Área | Fuente |
 |---|---|
@@ -14,7 +14,7 @@ Instantánea de referencia: [63d4b70](https://github.com/audj670702/tvd/tree/63d
 | Audiencia | [js/audiencia.js](../js/audiencia.js) |
 | Revista | [js/revista.js](../js/revista.js), [data/revista-inicial.json](../data/revista-inicial.json) |
 | [Programación Pública](#programación-pública--canales-digitales) y retorno de avisos | `js/monitor.js`, [js/aviso-retorno.js](../js/aviso-retorno.js), [aviso-retorno.html](../aviso-retorno.html) |
-| Instalación y caché | [js/install.js](../js/install.js), [manifest.webmanifest](../manifest.webmanifest), [service-worker.js](../service-worker.js) |
+| [Instalación PWA transversal](#instalación-pwa-transversal--v0429) y caché | [adaptador TVD](../js/install.js), [manifest.webmanifest](../manifest.webmanifest), [service-worker.js](../service-worker.js), [fuente común SYS](https://github.com/audj670702/scad-sys/tree/main/pwa/instalacion) |
 | Contrato público | [contrato-publico.md](contrato-publico.md) (referencia histórica; contrastar backend actual) |
 | Pruebas | [tests/](../tests/), [package.json](../package.json) |
 
@@ -25,6 +25,17 @@ Instantánea de referencia: [63d4b70](https://github.com/audj670702/tvd/tree/63d
 - **Validación en producción, 28-12-2026.** CH02 publicó «Neftalí al Aire · Dónde está Gus» con inicio a las 14:43:29, hora del centro de México, igual al inicio reportado por el VPS. La guía conservó el orden de la revisión activa. La versión del núcleo corresponde al archivo sincronizado y publicado en Wix. Las entregas de `wix/` siguen siendo referencias históricas.
 - **Consulta pública.** [Programación de CH02](https://www.scad.mx/_functions/tvdProgramacion?canal=CH02&eo=EO017).
 
+
+## Instalación PWA transversal · v0.4.29
+
+Base operativa v0.4.28 contrastada en navegador el 28-12-2026. TVD es la primera APP en aplicar el [estándar SYS](https://github.com/audj670702/scad-sys/blob/main/docs/README.md#instalación-pwa--componente-transversal) con el componente v0.1.1. La distribución común utiliza las rutas versionadas `https://app.scad.mx/shared/pwa/instalacion/v0.1.1/install.js` y `install.css`; el MP4 de iPhone ya existe en ese dominio, no se copia a TVD.
+
+- Android: un toque al botón habilitado ejecuta el diálogo nativo mediante el componente SYS. No se muestran instrucciones si la instalación no está disponible. iOS: tutorial único en video. Después de instalación confirmada aparece «App instalada»; conservar estado por contexto, migrando la marca local previa cuando exista.
+- El adaptador TVD no duplica ni el diálogo ni la lógica de instalación. Carga primero SYS en el head y mantiene el manifiesto HTTPS estable para HUB. En EO, espera confirmación del contexto público y service worker controlador, comprueba que la respuesta pertenece a la EO solicitada antes de asociar el manifiesto con URL HTTPS, y monta la interfaz. El nombre y contexto se conservan durante el documento; no reutilizar el prompt del HUB ni reemplazar continuamente el manifiesto. Si no hay controlador, se mantiene deshabilitada la instalación nativa; iOS puede abrir el tutorial tras confirmar la EO.
+- La ruta `manifest-eo.webmanifest?eo=...&nombre=...` es virtual y generada por el service worker del cliente. No existe como recurso estático de GitHub Pages; su acceso fuera de un cliente controlado no está garantizado. Debe contrastarse en Android/WebAPK real (incluida actualización del manifiesto); si el navegador requiere recuperación de red sin service worker, será necesario un endpoint HTTPS permanente por identidad EO. No confundir la prueba simulada con validación de instalación real.
+- El monitor distribuido, iframe y enlaces inválidos no ofrecen instalación. No cambia el backend Wix, los canales, la parrilla, la señal ni la audiencia.
+- Versionado: HTML, configuración y caché de interfaz v0.4.29; los iconos siguen siendo los existentes. Seis pruebas TVD de integración/manifest simuladas y siete pruebas SYS aprobadas; la suite DOM completa no pudo ejecutarse sin dependencias npm disponibles. Publicar primero los recursos comunes y confirmar su disponibilidad, luego TVD. Validación física Android/iPhone pendiente.
+
 ## Fuentes fuera de la PWA
 
 - Wix: portal comercial, Panel_TVD_HUB, Panel_TVD_EO, TV_Digital_HUB, núcleo y servicios backend; contratos HTTP y CMS. El directorio [wix/](../wix/) contiene entregas históricas, algunas en múltiples versiones. No elegir una por su nombre de archivo: contrastar las fuentes actuales directamente con Wix.
@@ -32,3 +43,4 @@ Instantánea de referencia: [63d4b70](https://github.com/audj670702/tvd/tree/63d
 - SYS: identidad, autorización, comercial, servicios comunes y su documentación. [Biblioteca SYS](https://github.com/audj670702/scad-sys).
 
 La biblioteca privada de TVD está pendiente de creación y recuperación de las fuentes internas verificadas. No guardar nuevas fuentes privadas en este repositorio público. No se ha cambiado código funcional, infraestructura ni publicación en esta etapa.
+

@@ -159,7 +159,7 @@
     var textoNombre=document.createElement('span');textoNombre.className='context-name';if(palabras.length)textoNombre.append(document.createTextNode(palabras.join(' ')+' '));textoNombre.append(acento);marca.append(textoNombre);marca.setAttribute('aria-label',soloMonitor?nombre:nombre+', inicio');
     document.getElementById('contextFooter').textContent=nombre.toUpperCase()+(contexto.modo==='HUB'?' · HUB':' · TV DIGITAL');
     var titulo=document.querySelector('.portada-masthead small');if(titulo)titulo.textContent=nombre;
-    window.dispatchEvent(new CustomEvent('tvd-identidad',{detail:{nombre:nombre,modo:contexto.modo,eo:contexto.eo}}));
+    window.dispatchEvent(new CustomEvent('tvd-identidad',{detail:{nombre:nombre,modo:contexto.modo,eo:contexto.eo,confirmada:contexto.modo==='HUB'||!!DATA.identidad}}));
   }
   function enlaceContexto(eo) {
     var u=new URL(location.pathname,location.origin);if(eo)u.searchParams.set('eo',eo);u.hash='/inicio';return u.href;
@@ -779,9 +779,5 @@
   window.addEventListener('online',function(){consultarContexto();consultarRevista();});
   document.addEventListener('visibilitychange',function(){if(!document.hidden){consultarContexto();consultarRevista();}});
 
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./service-worker.js').catch(function () {});
-    });
-  }
 })();
+

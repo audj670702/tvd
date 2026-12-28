@@ -1,13 +1,65 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{JSDOM}=require('jsdom');
-const root=path.join(__dirname,'..');
-function abrir({eo='EO013',guardada=false,standalone=false}={}){
- const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://tvd.scad.mx/?eo='+eo,runScripts:'outside-only'}),w=dom.window;
- w.matchMedia=()=>({matches:standalone,addEventListener(){}});w.URL.createObjectURL=()=> 'blob:test';w.URL.revokeObjectURL=()=>{};w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};
- if(guardada)w.localStorage.setItem('tvd.instalada.EO013','1');
- w.eval(fs.readFileSync(path.join(root,'js/install.js'),'utf8'));return {dom,w,boton:w.document.getElementById('installApp')};
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const root=path.join(__dirname,'..'),src=fs.readFileSync(path.join(root,'js/install.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),workerSrc=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+function eventTarget(o={}){const listeners=new Map();return Object.assign(o,{addEventListener(n,f){let a=listeners.get(n)||[];a.push(f);listeners.set(n,a);},emit(n,e={}){return Promise.all((listeners.get(n)||[]).map(f=>f(e)));}});}
+function sw(url){
+  const self=eventTarget({registration:{scope:'https://tvd.scad.mx/'},location:{origin:'https://tvd.scad.mx'}});
+  vm.runInNewContext(workerSrc,{self,URL,Response,fetch(){throw Error('No network in test')}});
+  let response;self.emit('fetch',{request:{url,method:'GET',headers:new Headers()},respondWith(r){response=r}});
+  return response;
 }
-test('instalación: invitación sin pill, abre guía sin marcar instalada',()=>{const {dom,w,boton}=abrir();assert.equal(boton.classList.contains('pill'),false);assert.equal(boton.hidden,false);boton.click();assert.equal(w.document.getElementById('installDialog').open,true);assert.equal(w.localStorage.getItem('tvd.instalada.EO013'),null);dom.window.close();});
-test('instalación confirmada oculta la invitación, cierra guía y persiste por cuenta',()=>{const {dom,w,boton}=abrir();boton.click();w.dispatchEvent(new w.Event('appinstalled'));assert.equal(boton.hidden,true);assert.equal(w.document.getElementById('installDialog').open,false);assert.equal(w.localStorage.getItem('tvd.instalada.EO013'),'1');dom.window.close();const otra=abrir({guardada:true});assert.equal(otra.boton.hidden,true);otra.dom.window.close();const distinta=abrir({eo:'EO015',guardada:true});assert.equal(distinta.boton.hidden,false);distinta.dom.window.close();});
-test('ejecución instalada se recuerda y oculta invitación',()=>{const {dom,w,boton}=abrir({standalone:true});assert.equal(boton.hidden,true);assert.equal(w.localStorage.getItem('tvd.instalada.EO013'),'1');dom.window.close();});
-test('si navegador vuelve a permitir instalación se recupera la invitación',()=>{const {dom,w,boton}=abrir({guardada:true});assert.equal(boton.hidden,true);w.dispatchEvent(new w.Event('beforeinstallprompt',{cancelable:true}));assert.equal(boton.hidden,false);assert.equal(w.localStorage.getItem('tvd.instalada.EO013'),null);dom.window.close();});
-test('pulso respeta movimiento reducido y enlace superior lleva al portal',()=>{const {dom,w}=abrir();assert.equal(w.document.getElementById('sessionLink').textContent,'TVD HUB');assert.equal(w.document.getElementById('sessionLink').href,'https://www.scad.mx/tvdigital');assert.match(fs.readFileSync(path.join(root,'css/contexto.css'),'utf8'),/@media\(prefers-reduced-motion:reduce\)\{\.install-app\{animation:none\}\}/);dom.window.close();});
+function abrir({url='https://tvd.scad.mx/',ios=false,control=true,fetchManifest=async u=>sw(u),legacy=false}={}){
+  const head={children:[],append(e){this.children.push(e)}},target={replaceChildren(){this.replaced=true}};
+  const document=eventTarget({head,createElement:()=>({}),getElementById:id=>id==='installSlot'?target:null});
+  const registro=eventTarget({controller:control?{}:null,register:async()=>({})});
+  const mounts=[],storage=new Map(legacy?[['tvd.instalada.EO017','1']]:[]);
+  const window=eventTarget({document,SCAD_PWA_INSTALL:{mount(o){mounts.push(o)}}});window.self=window;window.top=window;
+  vm.runInNewContext(src,{window,document,navigator:{userAgent:ios?'iPhone':'Android',serviceWorker:registro},location:new URL(url),URL,URLSearchParams,fetch:fetchManifest,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
+  return {head,document,window,registro,mounts,storage,target};
+}
+test('HEAD: SYS compartido captura antes que adaptador; no hay diálogo manual ni duplicado de UI',()=>{
+  const common='https://app.scad.mx/shared/pwa/instalacion/v0.1.1/install.js';
+  assert.ok(html.indexOf(common)>0&&html.indexOf(common)<html.indexOf('./js/install.js?v=0.4.29'));
+  assert.ok(html.indexOf('./js/install.js?v=0.4.29')<html.indexOf('</head>'));
+  assert.doesNotMatch(html,/id="installDialog"|id="installInstructions"/);
+  assert.doesNotMatch(src,/beforeinstallprompt|\.prompt\(|showModal/);
+  assert.match(html,/id="installSlot"/);
+});
+test('HUB: manifiesto HTTPS estable, monta identidad SYS HUB',async()=>{
+  const a=abrir();assert.equal(a.head.children[0].href,'https://tvd.scad.mx/manifest.webmanifest');
+  await a.document.emit('DOMContentLoaded');assert.equal(a.mounts.length,1);assert.equal(a.mounts[0].context,'HUB');
+});
+test('EO: espera identidad confirmada y controlador sin anunciar HUB',async()=>{
+  const a=abrir({url:'https://tvd.scad.mx/?eo=EO017',control:false,legacy:true});
+  await a.window.emit('tvd-identidad',{detail:{nombre:'TV Digital',eo:'EO017',confirmada:false}});
+  assert.equal(a.head.children.length,0);assert.equal(a.mounts.length,0);
+  await a.window.emit('tvd-identidad',{detail:{nombre:'Canal Foro CX',eo:'EO017',confirmada:true}});
+  assert.equal(a.head.children.length,0);
+  a.registro.controller={};await a.registro.emit('controllerchange');await flush();
+  assert.equal(a.head.children.length,1);assert.ok(a.head.children[0].href.startsWith('https://tvd.scad.mx/manifest-eo.webmanifest?'));
+  assert.equal(a.mounts.length,1);assert.equal(a.mounts[0].context,'EO017');assert.equal(a.mounts[0].name,'Canal Foro CX');
+  assert.equal(a.storage.get('scad.pwa.instalada.TVD.EO017'),'1');
+  await a.window.emit('tvd-identidad',{detail:{nombre:'Canal Foro CX',eo:'EO017',confirmada:true}});
+  assert.equal(a.head.children.length,1);assert.equal(a.mounts.length,1);
+});
+test('EO: respuesta de manifest distinta se rechaza; iOS conserva acceso al tutorial',async()=>{
+  const a=abrir({url:'https://tvd.scad.mx/?codigoEO=EO017',fetchManifest:async()=>new Response(JSON.stringify({id:'https://tvd.scad.mx/'}))});
+  await a.window.emit('tvd-identidad',{detail:{nombre:'Canal Foro CX',eo:'EO017',confirmada:true}});await flush();
+  assert.equal(a.head.children.length,0);assert.equal(a.mounts.length,0);
+  const b=abrir({url:'https://tvd.scad.mx/?eo=EO017',ios:true,control:false});
+  await b.window.emit('tvd-identidad',{detail:{nombre:'Canal Foro CX',eo:'EO017',confirmada:true}});
+  assert.equal(b.mounts.length,1);assert.equal(b.mounts[0].context,'EO017');
+});
+test('Service worker: identidad, URL de inicio y scope correctos; invalidación de EO incorrecta',async()=>{
+  const u='https://tvd.scad.mx/manifest-eo.webmanifest?eo=EO017&nombre=Canal+Foro+CX';
+  const response=await sw(u);assert.equal(response.status,200);assert.equal(response.headers.get('Content-Type'),'application/manifest+json');
+  const m=await response.json();assert.equal(m.name,'Canal Foro CX');assert.equal(m.id,'https://tvd.scad.mx/?eo=EO017');assert.equal(m.start_url,m.id+'#/inicio');assert.equal(m.scope,'https://tvd.scad.mx/');
+  assert.deepEqual(m.icons.map(x=>x.sizes),['192x192','512x512']);
+  assert.equal((await sw('https://tvd.scad.mx/manifest-eo.webmanifest?eo=INVALID')).status,400);
+});
+test('monitor distribuido y enlaces inválidos no montan instalación',async()=>{
+  for(const url of ['https://tvd.scad.mx/?monitor=1&eo=EO017','https://tvd.scad.mx/?eo=bad']){
+    const a=abrir({url});await a.document.emit('DOMContentLoaded');await a.window.emit('tvd-identidad',{detail:{nombre:'Canal',eo:'EO017',confirmada:true}});
+    assert.equal(a.head.children.length,0);assert.equal(a.mounts.length,0);
+  }
+});
