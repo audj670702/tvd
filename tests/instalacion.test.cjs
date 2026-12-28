@@ -18,9 +18,9 @@ function abrir({url='https://tvd.scad.mx/',ios=false,control=true,fetchManifest=
   return {head,document,window,registro,mounts,storage,target};
 }
 test('HEAD: SYS compartido captura antes que adaptador; no hay diálogo manual ni duplicado de UI',()=>{
-  const common='https://app.scad.mx/shared/pwa/instalacion/v0.1.1/install.js';
-  assert.ok(html.indexOf(common)>0&&html.indexOf(common)<html.indexOf('./js/install.js?v=0.4.29'));
-  assert.ok(html.indexOf('./js/install.js?v=0.4.29')<html.indexOf('</head>'));
+  const common='https://app.scad.mx/shared/pwa/instalacion/v0.1.2/install.js';
+  assert.ok(html.indexOf(common)>0&&html.indexOf(common)<html.indexOf('./js/install.js?v=0.4.30'));
+  assert.ok(html.indexOf('./js/install.js?v=0.4.30')<html.indexOf('</head>'));
   assert.doesNotMatch(html,/id="installDialog"|id="installInstructions"/);
   assert.doesNotMatch(src,/beforeinstallprompt|\.prompt\(|showModal/);
   assert.match(html,/id="installSlot"/);

@@ -1,6 +1,6 @@
 # TV Digital · App HUB / EO
 
-**Versión PWA publicada:** v0.4.29 (28-12-2026, verificada en HUB y EO017; instalación física Android/iPhone pendiente).
+**Versión PWA:** v0.4.30 (28-12-2026, corrección de solicitud nativa; instalación física Android/iPhone pendiente).
 
 Antes de intervenir consultar [AGENTS.md](AGENTS.md), [biblioteca técnica](docs/README.md) y [premisas generales SYS](https://github.com/audj670702/scad-sys/blob/main/AGENTS.md). Este repositorio público contiene la PWA y entregas Wix históricas; no usar una entrega histórica como código vigente sin contraste.
 
@@ -26,7 +26,7 @@ El portal comercial está separado en https://www.scad.mx/tvdigital y tiene su p
 - El monitor conserva su lógica HLS/YouTube y de programación sincronizada. Solo se neutraliza un texto que mencionaba CFCX.
 - Preferencias y tema separados por APP/EO o HUB. No se almacenan catálogos/permisos para reproducción sin conexión.
 - Cada dos minutos y al reactivar la pestaña se consulta el catálogo. Ante un error o revocación se retiran los canales previos del monitor.
-- La PWA conserva el enlace HUB/EO y la identidad al instalarse. Adopta la [instalación transversal SYS](docs/README.md#instalación-pwa-transversal--v0429); sin instrucciones Android ni tutorial duplicado. Validar instalación física en Safari/Chrome antes de anunciarla.
+- La PWA conserva el enlace HUB/EO y la identidad al instalarse. Adopta la [instalación transversal SYS](docs/README.md#instalación-pwa-transversal--v0429-y-v0430); sin instrucciones Android ni tutorial duplicado. Validar instalación física en Safari/Chrome antes de anunciarla.
 
 ## Conexión Wix · entregas históricas de referencia
 

@@ -1,4 +1,4 @@
-/* TVD v0.4.29: adaptador de identidad y manifiesto; UI y ejecución pertenecen a SYS. */
+/* TVD v0.4.30: adaptador de identidad y manifiesto; UI y ejecución pertenecen a SYS. */
 (function(){
   'use strict';
   const params=new URLSearchParams(location.search), eo=(params.get('eo')||params.get('codigoEO')||'').trim();

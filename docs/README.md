@@ -14,7 +14,7 @@ Base previa de referencia: [63d4b70](https://github.com/audj670702/tvd/tree/63d4
 | Audiencia | [js/audiencia.js](../js/audiencia.js) |
 | Revista | [js/revista.js](../js/revista.js), [data/revista-inicial.json](../data/revista-inicial.json) |
 | [Programación Pública](#programación-pública--canales-digitales) y retorno de avisos | `js/monitor.js`, [js/aviso-retorno.js](../js/aviso-retorno.js), [aviso-retorno.html](../aviso-retorno.html) |
-| [Instalación PWA transversal](#instalación-pwa-transversal--v0429) y caché | [adaptador TVD](../js/install.js), [manifest.webmanifest](../manifest.webmanifest), [service-worker.js](../service-worker.js), [fuente común SYS](https://github.com/audj670702/scad-sys/tree/main/pwa/instalacion) |
+| [Instalación PWA transversal](#instalación-pwa-transversal--v0429-y-v0430) y caché | [adaptador TVD](../js/install.js), [manifest.webmanifest](../manifest.webmanifest), [service-worker.js](../service-worker.js), [fuente común SYS](https://github.com/audj670702/scad-sys/tree/main/pwa/instalacion) |
 | Contrato público | [contrato-publico.md](contrato-publico.md) (referencia histórica; contrastar backend actual) |
 | Pruebas | [tests/](../tests/), [package.json](../package.json) |
 
@@ -26,7 +26,7 @@ Base previa de referencia: [63d4b70](https://github.com/audj670702/tvd/tree/63d4
 - **Consulta pública.** [Programación de CH02](https://www.scad.mx/_functions/tvdProgramacion?canal=CH02&eo=EO017).
 
 
-## Instalación PWA transversal · v0.4.29
+## Instalación PWA transversal · v0.4.29 y v0.4.30
 
 Base operativa v0.4.28 contrastada en navegador el 28-12-2026. **Publicación v0.4.29 verificada el 28-12-2026:** [commit 14f1b79](https://github.com/audj670702/tvd/commit/14f1b7911127116ed134ade20a020704ec3ad2e6) y [despliegue GitHub Pages satisfactorio](https://github.com/audj670702/tvd/actions/runs/52394179746). El componente SYS v0.1.1 fue publicado primero y comprobado con tipos JS/CSS correctos. En navegador, HUB y EO017 mostraron v0.4.29, recursos comunes y referencia local «App instalada». Canal Foro CX conservó su manifiesto propio HTTPS, asociado tras confirmación de identidad; esto no acredita instalación nativa física. TVD es la primera APP en aplicar el [estándar SYS](https://github.com/audj670702/scad-sys/blob/main/docs/README.md#instalación-pwa--componente-transversal) con el componente v0.1.1. La distribución común utiliza las rutas versionadas `https://app.scad.mx/shared/pwa/instalacion/v0.1.1/install.js` y `install.css`; el MP4 de iPhone ya existe en ese dominio, no se copia a TVD.
 
@@ -35,6 +35,8 @@ Base operativa v0.4.28 contrastada en navegador el 28-12-2026. **Publicación v0
 - La ruta `manifest-eo.webmanifest?eo=...&nombre=...` es virtual y generada por el service worker del cliente. No existe como recurso estático de GitHub Pages; su acceso fuera de un cliente controlado no está garantizado. Debe contrastarse en Android/WebAPK real (incluida actualización del manifiesto); si el navegador requiere recuperación de red sin service worker, será necesario un endpoint HTTPS permanente por identidad EO. No confundir la prueba simulada con validación de instalación real.
 - El monitor distribuido, iframe y enlaces inválidos no ofrecen instalación. No cambia el backend Wix, los canales, la parrilla, la señal ni la audiencia.
 - Versionado: HTML, configuración y caché de interfaz v0.4.29; los iconos siguen siendo los existentes. Seis pruebas TVD de integración/manifest simuladas y siete pruebas SYS aprobadas; la suite DOM completa no pudo ejecutarse sin dependencias npm disponibles. Se publicaron primero los recursos comunes, se confirmó su disponibilidad y después TVD. Validación física Android/iPhone pendiente.
+
+**Corrección v0.4.30 (28-12-2026):** Reporte real de Android Chrome, HUB, botón activo sin apertura. Se adopta SYS v0.1.2 desde `app.scad.mx/shared/pwa/instalacion/v0.1.2/`: ejecución nativa inmediata antes de cambios visuales, prioridad a API moderna con evento compatible preservado para nuevo toque ante rechazo, código de error visible y confirmación explícita. No se cambia el manifiesto EO ni el monitor. Diez pruebas SYS y seis TVD aprobadas. La causa exacta del rechazo del dispositivo y la instalación efectiva se comprobarán físicamente; no se prescribe instalación manual en Android.
 
 ## Fuentes fuera de la PWA
 
