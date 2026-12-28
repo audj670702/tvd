@@ -13,10 +13,17 @@ Instantánea de referencia: [63d4b70](https://github.com/audj670702/tvd/tree/63d
 | Superposiciones | [js/superposiciones.js](../js/superposiciones.js), [css/superposiciones.css](../css/superposiciones.css), [contrato y estado de la entrega](superposiciones.md) |
 | Audiencia | [js/audiencia.js](../js/audiencia.js) |
 | Revista | [js/revista.js](../js/revista.js), [data/revista-inicial.json](../data/revista-inicial.json) |
-| Programación y retorno de avisos | `js/monitor.js`, [js/aviso-retorno.js](../js/aviso-retorno.js), [aviso-retorno.html](../aviso-retorno.html) |
+| [Programación Pública](#programación-pública--canales-digitales) y retorno de avisos | `js/monitor.js`, [js/aviso-retorno.js](../js/aviso-retorno.js), [aviso-retorno.html](../aviso-retorno.html) |
 | Instalación y caché | [js/install.js](../js/install.js), [manifest.webmanifest](../manifest.webmanifest), [service-worker.js](../service-worker.js) |
 | Contrato público | [contrato-publico.md](contrato-publico.md) (referencia histórica; contrastar backend actual) |
 | Pruebas | [tests/](../tests/), [package.json](../package.json) |
+
+## Programación Pública · Canales digitales
+
+- **Fuente de la programación.** La revisión activa de la parrilla determina el contenido, el orden y las duraciones programadas. La activación de una revisión sigue el flujo del Panel TVD EO.
+- **Ajuste de horarios.** En Wix, `backend/tvdNucleo.js` v2.3.12 reconoce los reportes del VPS por ID de YouTube o por el identificador de Drive que usa el servicio de transmisión. El reporte ajusta la hora de inicio solo si corresponde a la parrilla activa y pasa los controles de vigencia y corte. Si dos archivos de Drive comparten el mismo identificador abreviado, el reporte no ajusta la proyección.
+- **Validación en producción, 28-12-2026.** CH02 publicó «Neftalí al Aire · Dónde está Gus» con inicio a las 14:43:29, hora del centro de México, igual al inicio reportado por el VPS. La guía conservó el orden de la revisión activa. La versión del núcleo corresponde al archivo sincronizado y publicado en Wix. Las entregas de `wix/` siguen siendo referencias históricas.
+- **Consulta pública.** [Programación de CH02](https://www.scad.mx/_functions/tvdProgramacion?canal=CH02&eo=EO017).
 
 ## Fuentes fuera de la PWA
 
