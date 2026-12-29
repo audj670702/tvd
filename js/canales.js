@@ -16,7 +16,20 @@
     return items.map(function (c) {
       if (!c || typeof c !== 'object') return null;
       var codigo=String(c.codigo||'').trim().toUpperCase(),tipo=String(c.tipo||'').toUpperCase();
-      if (!/^CH\d{2,}$/.test(codigo)||vistos.has(codigo)||c.activo===false||!['VPS','VIRTUAL'].includes(tipo)) return null;
+      if (!/^CH\d{2,}$/.test(codigo)||vistos.has(codigo)||c.activo===false||!['VPS','VIRTUAL','EXTERNO'].includes(tipo)) return null;
+      if (tipo==='EXTERNO') {
+        if (!/^CH9\d{2}$/.test(codigo)) return null;
+        var fuente=String(c.fuenteExternaTipo||''), u;
+        try { u=new URL(c.fuenteExternaUrl); } catch (_) { return null; }
+        if(u.protocol!=='https:'||u.username||u.password||!['HLS','YOUTUBE_LIVE','EMBED'].includes(fuente)) return null;
+        if(fuente==='YOUTUBE_LIVE'&&(u.hostname!=='www.youtube.com'||!/^\/embed\/[\w-]{11}$/.test(u.pathname))) return null;
+        vistos.add(codigo);
+        return {codigo:codigo,numero:codigo.slice(2),nombre:String(c.nombre||codigo).slice(0,100),
+          logo:/^https:\/\//i.test(c.logo||'')?c.logo:'',tipo:fuente==='HLS'?'hls':fuente==='YOUTUBE_LIVE'?'youtube-live':'embed',
+          url:u.href,externo:true,playlist:'',programa:null,programacionPublica:false,superposiciones:null,
+          esInsigniaEO:false,relacion:'EXTERNO',orden:Number(codigo.slice(2))};
+      }
+      if (/^CH9\d{2}$/.test(codigo)) return null;
       vistos.add(codigo);
       var url=String(c.rutaHls||c.senal||c.url||'').trim(),playlist=String(c.playlistYoutube||'').trim();
       var match=/[?&]list=([\w-]+)/.exec(playlist);if(match)playlist=match[1];
