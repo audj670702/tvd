@@ -1,6 +1,6 @@
 # TV Digital · App HUB / EO
 
-**Versión en desarrollo:** v0.4.31 (canales externos; pendiente de integración y publicación). Versión pública de referencia: v0.4.30.
+**Versión en desarrollo:** v0.4.31 (canales externos; pendiente de integración y publicación). Versión pública de referencia anterior: v0.4.30.
 
 Antes de intervenir consultar [AGENTS.md](AGENTS.md), [biblioteca técnica](docs/README.md) y [premisas generales SYS](https://github.com/audj670702/scad-sys/blob/main/AGENTS.md). Este repositorio público contiene la PWA y entregas Wix históricas; no usar una entrega histórica como código vigente sin contraste.
 
@@ -101,3 +101,7 @@ La conexión Wix mantiene `tvdPublico.js`, `tvdPanel.web.js` y `http-functions.j
 CH900–CH999: señales oficiales externas HTTPS, HLS, YOUTUBE_LIVE (video oficial incrustable) o EMBED. Sin parrilla, VPS, titularidad, insignia ni complemento de pago. CMS TVD_Canales: fuenteExternaTipo (TEXT), fuenteExternaUrl (TEXT), externosEO (ARRAY de contextos EO). HUB usa publicarHub; EO requiere habilitación individual y canal activo. El backend confirma contexto y permisos. El adaptador público rechaza fuentes inválidas; el monitor reutiliza HLS y monta YouTube Live/EMBED directamente. EMBED depende de controles del proveedor y no acredita audiencia por carga del iframe.
 
 Entrega Wix prevista: tvdNucleo 2.3.13, tvdPublico 2.5.4, tvdComercial 1.3.1, tvdPanel.web 2.7.19, Panel EO Velo 0.2.23 y HTML 0.3.47, Panel central Velo 2.3.1, htmlGestionCanales 0.4.1 y htmlTVDPanel 2.2.1. Versiones preparadas, no acreditadas en producción. Pendientes pruebas de integración, reproducción real, regresión y autorización de publicación. No activar señales sin comprobar permiso de inserción y reproducción.
+
+## Programación pública · v0.4.33
+
+Corrección de la asignación de Programa y Título de la emisión en `js/monitor.js` para títulos compuestos; se conservan los campos explícitos. Sin cambios en Wix, parrilla ni VPS. Versión visible y caché actualizadas desde v0.4.32; validación pública pendiente.
