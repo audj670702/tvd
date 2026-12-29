@@ -121,7 +121,7 @@
           '<div class="tv-caption" aria-live="polite">' +
             '<div class="tv-channel-heading"><strong data-role="osd">CH --</strong>' +
               '<span class="tv-channel-name" data-role="now"></span></div>' +
-            '<span class="tv-live" data-role="live" hidden>EN VIVO</span>' +
+            '<span class="tv-live" data-role="live" hidden>TRANSMISIÓN CONTINUA</span>' +
           '</div>' +
           '<div class="tv-status" data-role="status" hidden><span data-role="status-text"></span>' +
             '<span class="tv-status-line" aria-hidden="true"></span></div>' +
