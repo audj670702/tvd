@@ -46,3 +46,6 @@ Base operativa v0.4.28 contrastada en navegador el 28-12-2026. **Publicación v0
 
 La biblioteca privada de TVD está pendiente de creación y recuperación de las fuentes internas verificadas. No guardar nuevas fuentes privadas en este repositorio público. La entrega de instalación PWA no cambia las fuentes Wix/VPS ni la infraestructura de transmisión.
 
+
+## Monitor · v0.4.32
+Etiqueta visual «TRANSMISIÓN CONTINUA» sustituye «EN VIVO» en HUB/EO. Se conserva la condición de visibilidad y toda la lógica de reproducción. Paneles Wix pendientes de contraste de fuentes vigentes. Prueba visual en producción pendiente.
