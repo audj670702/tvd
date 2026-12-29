@@ -811,12 +811,14 @@
       st.classList.add('on');
     }
     this.el.osd.textContent = 'CH ' + c.numero;
-    this.el.live.hidden = c.tipo !== 'hls';
+    this.el.live.hidden = c.tipo !== 'hls' && c.tipo !== 'youtube-live';
+    if (this.el.sound) this.el.sound.hidden = c.tipo === 'embed';
     this.el.now.textContent = c.nombre;
     this._superposiciones?.actualizar(c.superposiciones);
     this.pintarMenu();
 
     if (c.tipo === 'hls') this.montarHls(c);
+    else if (c.tipo === 'youtube-live' || c.tipo === 'embed') this.montarExterno(c);
     else if (c.tipo === 'youtube' && c.programa) this.montarPrograma(c);
     else if (c.tipo === 'youtube') this.mensaje('Programación no disponible', 'Esperando programación sincronizada');
     else this.mensaje('Canal en preparación', 'Contenido aún no disponible.');
@@ -891,6 +893,29 @@
     }
   };
 
+  Monitor.prototype.montarExterno = function (c) {
+    var u;
+    try { u = new URL(c.url); } catch (_) { this.mensaje('Fuente inválida','Verifica la configuración del canal.'); return; }
+    if (u.protocol !== 'https:' || u.username || u.password) { this.mensaje('Fuente inválida','Se requiere HTTPS.'); return; }
+    var f = document.createElement('iframe'), self = this;
+    f.title = 'Canal ' + c.nombre;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.setAttribute('allowfullscreen','');
+    if (c.tipo === 'youtube-live') {
+      if (u.hostname !== 'www.youtube.com' || !/^\/embed\/[\w-]{11}$/.test(u.pathname)) { this.mensaje('Fuente inválida','Se requiere un video oficial de YouTube.'); return; }
+      u.search = new URLSearchParams({autoplay:'1',mute:this.muted?'1':'0',playsinline:'1',enablejsapi:'1',origin:location.origin}).toString();
+      this.vigilarReproduccion(f);
+    } else {
+      f.addEventListener('load',function(){if(self.media===f)self.estado('','');});
+    }
+    this.estado('loading','Cargando señal externa…');
+    this.media=f;
+    f.src=u.href;
+    this.el.media.appendChild(f);
+    this.pintarPiP();
+  };
+
   Monitor.prototype.montarYoutube = function (c) {
     if (!c.playlist) { this.mensaje('Canal ' + c.nombre, 'Lista de reproducción por definir'); return; }
     var src = 'https://www.youtube.com/embed/videoseries' +
@@ -942,7 +967,7 @@
       this._onYtMensaje = function (event) {
         if (!/youtube(-nocookie)?\.com$/.test(String(event.origin || '').replace(/^https:\/\/(www\.)?/, ''))) return;
         var m = self.media;
-        if (!m || m.tagName !== 'IFRAME' || event.source !== m.contentWindow) return;
+        if (!m || m.tagName !== 'IFRAME' || event.source !== m.contentWindow || !/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(event.origin)) return;
         var d = null;
         try { d = typeof event.data === 'string' ? JSON.parse(event.data) : event.data; } catch (e) { return; }
         if (d && d.event === 'onError') {
