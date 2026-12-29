@@ -1,6 +1,6 @@
 /* Solo la interfaz. Sin catálogos, permisos, datos EO ni contenido audiovisual. */
-const CACHE='tvd-app-v0.4.32';
-const SHELL=['./index.html','./css/app.css?v=0.4.32','./css/contexto.css?v=0.4.32','./css/superposiciones.css?v=0.4.32','./js/superposiciones.js?v=0.4.32','./js/config.js?v=0.4.32','./js/contexto.js?v=0.4.32','./js/store.js?v=0.4.32','./js/canales.js?v=0.4.32','./js/monitor.js?v=0.4.32','./js/install.js?v=0.4.32','./js/revista.js?v=0.4.32','./js/audiencia.js?v=0.4.32','./js/app.js?v=0.4.32','./manifest.webmanifest','./assets/icon.svg','./assets/tvd-install-180-v3.png?v=0.4.32','./assets/tvd-install-192-v3.png?v=0.4.32','./assets/tvd-install-512-v3.png?v=0.4.32'];
+const CACHE='tvd-app-v0.4.33';
+const SHELL=['./index.html','./css/app.css?v=0.4.33','./css/contexto.css?v=0.4.33','./css/superposiciones.css?v=0.4.33','./js/superposiciones.js?v=0.4.33','./js/config.js?v=0.4.33','./js/contexto.js?v=0.4.33','./js/store.js?v=0.4.33','./js/canales.js?v=0.4.33','./js/monitor.js?v=0.4.33','./js/install.js?v=0.4.33','./js/revista.js?v=0.4.33','./js/audiencia.js?v=0.4.33','./js/app.js?v=0.4.33','./manifest.webmanifest','./assets/icon.svg','./assets/tvd-install-180-v3.png?v=0.4.33','./assets/tvd-install-192-v3.png?v=0.4.33','./assets/tvd-install-512-v3.png?v=0.4.33'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('tvd-app-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 // Sólo manifiestos públicos: la identidad EO es la del enlace, no un permiso.
@@ -8,7 +8,7 @@ function manifestEO(url){
   const eo=url.searchParams.get('eo')||'',nombre=(url.searchParams.get('nombre')||'TV Digital').trim().slice(0,100)||'TV Digital';
   if(!/^EO\d{3,}(?:-TVD-[A-Za-z0-9_-]+)?$/.test(eo))return new Response('',{status:400});
   const base=new URL(self.registration.scope),start=new URL(base.href);start.searchParams.set('eo',eo);
-  const m={id:start.href,name:nombre,short_name:nombre.slice(0,20),start_url:start.href+'#/inicio',scope:base.href,display:'standalone',background_color:'#0E0F13',theme_color:'#0E0F13',lang:'es-MX',icons:[192,512].map(n=>({src:new URL('assets/tvd-install-'+n+'-v3.png?v=0.4.32',base).href,sizes:n+'x'+n,type:'image/png',purpose:'any'}))};
+  const m={id:start.href,name:nombre,short_name:nombre.slice(0,20),start_url:start.href+'#/inicio',scope:base.href,display:'standalone',background_color:'#0E0F13',theme_color:'#0E0F13',lang:'es-MX',icons:[192,512].map(n=>({src:new URL('assets/tvd-install-'+n+'-v3.png?v=0.4.33',base).href,sizes:n+'x'+n,type:'image/png',purpose:'any'}))};
   return new Response(JSON.stringify(m),{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-store'}});
 }
 self.addEventListener('fetch',e=>{
