@@ -540,7 +540,7 @@
     if (evento.programa) return [etiquetaEmision(evento.programa) || 'Programa', etiquetaEmision(evento.tituloEmision)];
     var titulo = String(evento.titulo || '');
     var corte = titulo.lastIndexOf(' - ');
-    if (corte >= 0) return [etiquetaEmision(titulo.slice(corte + 3)) || 'Programa', etiquetaEmision(titulo.slice(0, corte))];
+    if (corte >= 0) return [etiquetaEmision(titulo.slice(0, corte)) || 'Programa', etiquetaEmision(titulo.slice(corte + 3))];
     return [etiquetaEmision(titulo) || 'Programa', ''];
   }
 
