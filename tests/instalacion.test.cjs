@@ -14,20 +14,26 @@ function abrir({url='https://tvd.scad.mx/',ios=false,control=true,fetchManifest=
   const registro=eventTarget({controller:control?{}:null,register:async()=>({})});
   const mounts=[],storage=new Map(legacy?[['tvd.instalada.EO017','1']]:[]);
   const window=eventTarget({document,SCAD_PWA_INSTALL:{mount(o){mounts.push(o)}}});window.self=window;window.top=window;
+  for(const n of ['config','contexto'])vm.runInNewContext(fs.readFileSync(path.join(root,'js/'+n+'.js'),'utf8'),{window,URLSearchParams});
   vm.runInNewContext(src,{window,document,navigator:{userAgent:ios?'iPhone':'Android',serviceWorker:registro},location:new URL(url),URL,URLSearchParams,fetch:fetchManifest,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
   return {head,document,window,registro,mounts,storage,target};
 }
 test('HEAD: SYS compartido captura antes que adaptador; no hay diálogo manual ni duplicado de UI',()=>{
   const common='https://app.scad.mx/shared/pwa/instalacion/v0.1.2/install.js';
-  assert.ok(html.indexOf(common)>0&&html.indexOf(common)<html.indexOf('./js/install.js?v=0.4.30'));
-  assert.ok(html.indexOf('./js/install.js?v=0.4.30')<html.indexOf('</head>'));
+  assert.ok(html.indexOf(common)>0&&html.indexOf(common)<html.indexOf('./js/install.js?v=0.4.34'));
+  assert.ok(html.indexOf('./js/install.js?v=0.4.34')<html.indexOf('</head>'));
   assert.doesNotMatch(html,/id="installDialog"|id="installInstructions"/);
   assert.doesNotMatch(src,/beforeinstallprompt|\.prompt\(|showModal/);
   assert.match(html,/id="installSlot"/);
 });
-test('HUB: manifiesto HTTPS estable, monta identidad SYS HUB',async()=>{
+test('entrada principal: mantiene ID estático y monta identidad EO016 confirmada',async()=>{
   const a=abrir();assert.equal(a.head.children[0].href,'https://tvd.scad.mx/manifest.webmanifest');
-  await a.document.emit('DOMContentLoaded');assert.equal(a.mounts.length,1);assert.equal(a.mounts[0].context,'HUB');
+  const m=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8'));assert.equal(m.id,'./');assert.equal(m.start_url,'./#/inicio');assert.equal(m.name,'TV Digital Internet');
+  a.storage.set('scad.pwa.instalada.TVD.HUB','1');
+  await a.document.emit('DOMContentLoaded');assert.equal(a.mounts.length,0);
+  await a.window.emit('tvd-identidad',{detail:{nombre:'Otra EO',eo:'EO017',confirmada:true}});assert.equal(a.mounts.length,0);
+  await a.window.emit('tvd-identidad',{detail:{nombre:'TV Digital Internet',eo:'EO016',confirmada:true}});
+  assert.equal(a.mounts.length,1);assert.equal(a.mounts[0].context,'EO016');assert.equal(a.storage.get('scad.pwa.instalada.TVD.EO016'),'1');
 });
 test('EO: espera identidad confirmada y controlador sin anunciar HUB',async()=>{
   const a=abrir({url:'https://tvd.scad.mx/?eo=EO017',control:false,legacy:true});
@@ -63,3 +69,4 @@ test('monitor distribuido y enlaces inválidos no montan instalación',async()=>
     assert.equal(a.head.children.length,0);assert.equal(a.mounts.length,0);
   }
 });
+

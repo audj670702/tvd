@@ -55,25 +55,33 @@
   }
   function validar(datos, eo) {
     if (!datos || datos.ok!==true || !Array.isArray(datos.canales)) throw new Error('RESPUESTA_INVALIDA');
-    var hub=!eo;
-    if (hub ? !(datos.contexto && datos.contexto.app==='TVD' && datos.contexto.tipo==='HUB') : !window.TVD_CONTEXTO.coincide(datos.contexto,eo)) throw new Error('CONTEXTO_NO_CONFIRMADO');
-    if (!hub && (!datos.eo || typeof datos.eo.nombre!=='string' || !datos.eo.nombre.trim())) throw new Error('IDENTIDAD_NO_CONFIRMADA');
+    if (!eo || !window.TVD_CONTEXTO.coincide(datos.contexto,eo)) throw new Error('CONTEXTO_NO_CONFIRMADO');
+    if (!datos.eo || typeof datos.eo.nombre!=='string' || !datos.eo.nombre.trim()) throw new Error('IDENTIDAD_NO_CONFIRMADA');
     var servidor=Date.parse(datos.ahora);
     return { canales:normalizar(datos.canales,Number.isFinite(servidor)?servidor-Date.now():0),
-      directorioEO:hub?directorio(datos.directorioEO):[],directorioDisponible:hub&&Array.isArray(datos.directorioEO),
-      contexto:datos.contexto,eo:hub?{nombre:'TV Digital',logo:''}:datos.eo,contenido:datos.contenido || {},origen:'PANEL_TV' };
+      contexto:datos.contexto,eo:datos.eo,contenido:datos.contenido || {},origen:'PANEL_TV' };
   }
-  async function cargar(cfg, contexto) {
-    if (contexto.modo==='EO' && !contexto.eo) throw new Error('EO_REQUERIDA');
-    var url=new URL(cfg.canalesPublicosUrl);
-    if(contexto.modo==='HUB')url.searchParams.set('hub','1');
-    else {url.searchParams.set('codigoEO',contexto.eo);url.searchParams.set('app','TVD');}
+  async function consultar(cfg, url) {
     var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},cfg.timeoutMs);
     try {
       var r=await fetch(url.href,{cache:'no-store',mode:'cors',credentials:'omit',signal:controller.signal});
       if (!r.ok) throw new Error('HTTP_'+r.status);
-      return validar(await r.json(),contexto.eo);
+      return await r.json();
     } finally { clearTimeout(timer); }
   }
-  window.TVD_CANALES={cargar:cargar,validar:validar,normalizar:normalizar,directorio:directorio};
+  async function cargar(cfg, contexto) {
+    if (contexto.modo!=='EO' || !contexto.eo) throw new Error('EO_REQUERIDA');
+    var url=new URL(cfg.canalesPublicosUrl);
+    url.searchParams.set('codigoEO',contexto.eo);url.searchParams.set('app','TVD');
+    return validar(await consultar(cfg,url),contexto.eo);
+  }
+  // El HUB sólo aporta el directorio de navegación pública; sus canales
+  // nunca se incorporan al selector del monitor de TV Digital Internet.
+  async function cargarDirectorio(cfg) {
+    var url=new URL(cfg.canalesPublicosUrl);url.searchParams.set('hub','1');
+    var datos=await consultar(cfg,url);
+    if (!datos || datos.ok!==true || datos.contexto?.app!=='TVD' || datos.contexto?.tipo!=='HUB' || !Array.isArray(datos.directorioEO)) throw new Error('DIRECTORIO_NO_CONFIRMADO');
+    return directorio(datos.directorioEO);
+  }
+  window.TVD_CANALES={cargar:cargar,cargarDirectorio:cargarDirectorio,validar:validar,normalizar:normalizar,directorio:directorio};
 })();

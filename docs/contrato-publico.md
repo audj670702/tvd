@@ -24,3 +24,9 @@ Se reutilizan los campos de Gestión de canales:
 Las EO se resuelven contra SCaD_EO con app=TVD y activo=true. La selección pública no concede permisos de edición. La vigencia comercial de una suscripción no se infiere de activo: la capa de pago se conectará posteriormente a SYS.
 
 La consulta legado sin parámetros sigue siendo pública para conservar CFCX. Esta entrega no convierte la reproducción en un producto de acceso privado ni aplica pagos por canal compartido.
+
+
+
+## Consumo del contrato desde v0.4.34
+
+La app TV Digital Internet en la raíz usa el contrato EO016 (`?codigoEO=EO016&app=TVD`). La colección de canales de `?hub=1` pertenece al HUB y no se usa como respaldo. El directorio `directorioEO` de esa respuesta se consume solamente como navegación a las EO públicas; un fallo del directorio no afecta al selector EO. Los permisos de recepción, actividad y vigencia siguen siendo decisión del backend.

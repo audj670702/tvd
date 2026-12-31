@@ -106,7 +106,7 @@
   if (mqLight && mqLight.addEventListener) mqLight.addEventListener('change', pintarBotonTema);
 
   // ---------------------------------------------------------- sesión en barra superior
-  function nombreApp() { return DATA.identidad && DATA.identidad.nombre || (contexto.modo==='HUB'?'TV Digital':'TV Digital'); }
+  function nombreApp() { return DATA.identidad && DATA.identidad.nombre || (contexto.principal?CFG.nombreEOPredeterminado:'TV Digital'); }
   function pintarSesion() {
     var a=document.getElementById('sessionLink');a.textContent='TVD HUB';a.href=CFG.portalUrl;a.setAttribute('aria-label','Abrir portal TVD HUB');
   }
@@ -137,7 +137,7 @@
     nav.hidden=false;
   }
   function pintarIdentidad() {
-    var insignia=contexto.modo==='EO'?insigniaActual():null,nombre=insignia?insignia.nombre:nombreApp(),marca=document.querySelector('.wordmark');
+    var insignia=insigniaActual(),nombre=insignia?insignia.nombre:nombreApp(),marca=document.querySelector('.wordmark');
     var urlLogo=(insignia&&insignia.logo)||(DATA.identidad&&DATA.identidad.logo)||'';
     if (modoEmbed) {
       var img=document.getElementById('embedAppLogo'), link=document.getElementById('monitorApp');
@@ -157,17 +157,17 @@
     }
     var palabras=nombre.toUpperCase().split(/\s+/),acento=document.createElement('span');acento.textContent=palabras.pop();
     var textoNombre=document.createElement('span');textoNombre.className='context-name';if(palabras.length)textoNombre.append(document.createTextNode(palabras.join(' ')+' '));textoNombre.append(acento);marca.append(textoNombre);marca.setAttribute('aria-label',soloMonitor?nombre:nombre+', inicio');
-    document.getElementById('contextFooter').textContent=nombre.toUpperCase()+(contexto.modo==='HUB'?' · HUB':' · TV DIGITAL');
+    document.getElementById('contextFooter').textContent=nombre.toUpperCase()+' · TV DIGITAL';
     var titulo=document.querySelector('.portada-masthead small');if(titulo)titulo.textContent=nombre;
-    window.dispatchEvent(new CustomEvent('tvd-identidad',{detail:{nombre:nombre,modo:contexto.modo,eo:contexto.eo,confirmada:contexto.modo==='HUB'||!!DATA.identidad}}));
+    window.dispatchEvent(new CustomEvent('tvd-identidad',{detail:{nombre:nombre,modo:contexto.modo,eo:contexto.eo,confirmada:!!DATA.identidad}}));
   }
   function enlaceContexto(eo) {
-    var u=new URL(location.pathname,location.origin);if(eo)u.searchParams.set('eo',eo);u.hash='/inicio';return u.href;
+    var u=new URL(location.pathname,location.origin);if(eo&&eo!==CFG.codigoEOPredeterminado)u.searchParams.set('eo',eo);u.hash='/inicio';return u.href;
   }
   function imagenCanal(logo,clase){return '<span class="'+clase+'">'+(/^https:\/\//i.test(logo||'')?'<img src="'+esc(logo)+'" alt="" loading="lazy" onerror="this.hidden=true">':I.play)+'</span>';}
   function insigniaActual(){return DATA.canales.find(function(c){return c.esInsigniaEO===true;});}
   function direccionamiento() {
-    if(contexto.modo!=='HUB')return '<section class="section context-direction"><a class="row context-toggle" href="'+esc(enlaceContexto(''))+'"><span class="thumb">'+I.grid+'</span><span class="meta"><span class="title">TVD HUB</span></span><span class="chev">'+I.chev+'</span></a></section>';
+    if(!contexto.principal)return '<section class="section context-direction"><a class="row context-toggle" href="'+esc(enlaceContexto(''))+'"><span class="thumb">'+I.grid+'</span><span class="meta"><span class="title">'+esc(CFG.nombreEOPredeterminado)+'</span></span><span class="chev">'+I.chev+'</span></a></section>';
     return '<section class="section context-direction"><a class="context-buy" href="'+esc(CFG.compraUrl)+'" target="_blank" rel="noopener noreferrer">Adquiere tu canal</a><button type="button" class="row context-toggle" id="abrirCanalesEO" aria-expanded="false" aria-controls="canalesEO"><span class="thumb">'+I.grid+'</span><span class="meta"><span class="title">Canales insignia</span></span><span class="chev">'+I.chev+'</span></button><div class="context-dropdown" id="canalesEO" hidden><div class="search-wrap"><input class="search" id="buscarCanalEO" type="search" placeholder="Buscar canal" aria-label="Buscar canal"><button type="button" class="icon-btn" id="limpiarCanalEO" aria-label="Limpiar búsqueda">✕</button></div><div class="list" id="listaCanalesEO"></div></div></section>';
   }
   function cerrarSelectorEO(){var panel=document.getElementById('canalesEO'),boton=document.getElementById('abrirCanalesEO');if(panel)panel.hidden=true;if(boton)boton.setAttribute('aria-expanded','false');}
@@ -183,7 +183,7 @@
       enlace.innerHTML=imagenCanal(e.logo,'flagship-logo')+'<span class="channel-code">'+esc(e.canalInsignia.codigo)+'</span><span class="channel-name">'+esc(e.canalInsignia.nombre)+'</span><span class="chev">'+I.chev+'</span>';
       lista.append(enlace);
     });
-    if(!empresas.length){var aviso=document.createElement('p');aviso.className='muted';aviso.textContent=errorCanales||!DATA.directorioDisponible?'Los canales no están disponibles en este momento.':filtro?'No hay canales con este criterio.':'Todavía no hay canales insignia disponibles.';lista.append(aviso);}
+    if(!empresas.length){var aviso=document.createElement('p');aviso.className='muted';aviso.textContent=!DATA.directorioDisponible?'Los canales no están disponibles en este momento.':filtro?'No hay canales con este criterio.':'Todavía no hay canales insignia disponibles.';lista.append(aviso);}
   }
   function canalInicial() {
     var solicitado=String(new URLSearchParams(location.search).get('canal')||'').trim().toUpperCase();
@@ -693,7 +693,7 @@
   V.mi = function () {
     var tema=STORE.getTheme(),nombre=nombreApp(),insignia=insigniaActual(),logo=DATA.identidad&&DATA.identidad.logo;
     view.innerHTML='<section class="section"><h1 class="h1">Mi app</h1></section>'+
-      '<section class="section"><div class="idcard"><div class="top">'+imagenCanal(logo,'identity-channel-logo')+'<div class="identity-channel-text"><small>'+(contexto.modo==='HUB'?'TVD HUB':'TV DIGITAL')+'</small><span class="brand">'+esc(nombre.toUpperCase())+'</span></div></div><div><div class="name">'+(insignia?'<span class="channel-code">'+esc(insignia.codigo)+'</span> <span class="channel-name">'+esc(insignia.nombre)+'</span>':esc(nombre))+'</div><div class="foot"><span>Acceso público</span><span>TV Digital</span></div></div></div></section>'+
+      '<section class="section"><div class="idcard"><div class="top">'+imagenCanal(logo,'identity-channel-logo')+'<div class="identity-channel-text"><small>'+'TV DIGITAL'+'</small><span class="brand">'+esc(nombre.toUpperCase())+'</span></div></div><div><div class="name">'+(insignia?'<span class="channel-code">'+esc(insignia.codigo)+'</span> <span class="channel-name">'+esc(insignia.nombre)+'</span>':esc(nombre))+'</div><div class="foot"><span>Acceso público</span><span>TV Digital</span></div></div></div></section>'+
       '<section class="section"><a class="link-arrow" href="'+esc(enlaceContexto(contexto.eo))+'" id="compartirApp">Compartir esta app '+I.chev+'</a><a class="link-arrow" href="'+esc(CFG.portalUrl)+'" target="_blank" rel="noopener">Portal TV Digital '+I.chev+'</a></section>'+
       '<section class="section"><h2 class="eyebrow">Apariencia</h2><div class="segmented" id="tema">'+[['auto','Automático'],['light','Claro'],['dark','Oscuro']].map(function(t){return '<button type="button" data-theme="'+t[0]+'" aria-pressed="'+(t[0]===tema)+'">'+t[1]+'</button>';}).join('')+'</div><p class="note">Automático sigue la configuración de tu celular.</p></section>'+
       '<section class="section"><a class="link-arrow" href="#/cupones">Promociones y cupones '+I.chev+'</a><a class="link-arrow" href="#/espacios">Espacios '+I.chev+'</a><a class="link-arrow" href="#/buscar">Buscar '+I.chev+'</a></section>';
@@ -741,7 +741,7 @@
     if(errorCanales){var b=document.createElement('button');b.className='pill context-retry';b.type='button';b.textContent='Reintentar';b.onclick=consultarContexto;el.append(' ',b);}
   }
   function aplicarDatos(nuevo) {
-    DATA.canales=nuevo.canales;DATA.identidad=nuevo.eo;DATA.directorioEO=nuevo.directorioEO||[];DATA.directorioDisponible=nuevo.directorioDisponible===true;
+    DATA.canales=nuevo.canales;DATA.identidad=nuevo.eo;
     var contenido=nuevo.contenido || {};
     ['espacios','programas','cupones'].forEach(function(k){DATA[k]=Array.isArray(contenido[k])?contenido[k]:[];});
 
@@ -754,7 +754,7 @@
       if(contextoError)throw new Error('EO_INVALIDA');
       nuevo=await window.TVD_CANALES.cargar(CFG,contexto);errorCanales='';aplicarDatos(nuevo);
     } catch(error) {
-      DATA.canales=[];DATA.espacios=[];DATA.programas=[];DATA.cupones=[];DATA.identidad=null;DATA.directorioEO=[];DATA.directorioDisponible=false;
+      DATA.canales=[];DATA.espacios=[];DATA.programas=[];DATA.cupones=[];DATA.identidad=null;
       errorCanales=contextoError || 'No se pudieron cargar los canales. Vuelve a intentar en un momento.';
       console.warn('TVD · consulta pública',error.message);
     } finally {consultaEnCurso=false;}
@@ -765,6 +765,14 @@
       actualizarLeyendaCanales();
     } else if(anterior!==JSON.stringify(DATA)){router();}else actualizarLeyendaCanales();
   }
+  var directorioEnCurso=false;
+  async function consultarDirectorio(){
+    if(soloMonitor || !contexto.principal || directorioEnCurso)return;
+    directorioEnCurso=true;
+    try{DATA.directorioEO=await window.TVD_CANALES.cargarDirectorio(CFG);DATA.directorioDisponible=true;}
+    catch(_){DATA.directorioEO=[];DATA.directorioDisponible=false;}
+    finally{directorioEnCurso=false;if(document.getElementById('buscarCanalEO'))pintarSelectorEO();}
+  }
   var revistaEnCurso=false;
   async function consultarRevista(){
     if(soloMonitor || revistaEnCurso)return;
@@ -774,10 +782,11 @@
   }
   pintarBotonTema();pintarSesion();pintarNavegacionMonitor();pintarAccesoMonitor();
   if (!soloMonitor) window.addEventListener('hashchange',router);
-  router();consultarContexto();consultarRevista();
-  setInterval(function(){consultarContexto();consultarRevista();},CFG.intervaloMs);
-  window.addEventListener('online',function(){consultarContexto();consultarRevista();});
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){consultarContexto();consultarRevista();}});
+  router();consultarContexto();consultarDirectorio();consultarRevista();
+  setInterval(function(){consultarContexto();consultarDirectorio();consultarRevista();},CFG.intervaloMs);
+  window.addEventListener('online',function(){consultarContexto();consultarDirectorio();consultarRevista();});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){consultarContexto();consultarDirectorio();consultarRevista();}});
 
 })();
+
 

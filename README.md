@@ -1,6 +1,6 @@
-# TV Digital · App HUB / EO
+# TV Digital Internet · App EO y portal TVD HUB
 
-**Versión en desarrollo:** v0.4.31 (canales externos; pendiente de integración y publicación). Versión pública de referencia anterior: v0.4.30.
+**Versión preparada:** v0.4.34 (separación TV Digital Internet / TVD HUB). Base pública contrastada: v0.4.33. Publicación y contraste de v0.4.34 pendientes.
 
 Antes de intervenir consultar [AGENTS.md](AGENTS.md), [biblioteca técnica](docs/README.md) y [premisas generales SYS](https://github.com/audj670702/scad-sys/blob/main/AGENTS.md). Este repositorio público contiene la PWA y entregas Wix históricas; no usar una entrega histórica como código vigente sin contraste.
 
@@ -10,23 +10,24 @@ La app usa el modelo visual y las pantallas de CFCX: cabecera, tipografías, mon
 
 | Entrada | Modo y comportamiento |
 |---|---|
-| https://tvd.scad.mx/ | HUB: canales autorizados para el HUB; acceso «Canales de las EO» con búsqueda y selección. |
+| https://tvd.scad.mx/ | TV Digital Internet (EO016): canales propios, compartidos aceptados y externos habilitados; CH01 insignia. Directorio público de insignias independiente. |
+| https://www.scad.mx/tvdigital | TVD HUB: portal principal Wix; catálogo HUB autorizado independiente del selector EO016. |
 | https://tvd.scad.mx/?eo=EO013 | EO: identidad de la empresa, canales propios/compartidos y acceso «TVD HUB». |
 
-Los dos accesos de dirección usan el mismo lugar y diseño. «Canales insignia» despliega una lista con búsqueda, sin modal; cada entrada muestra código y nombre del canal. Elegir una EO en el directorio del HUB abre su app y su canal insignia. El selector integrado en el monitor cambia canales dentro del contexto actual. El enlace difundido por una EO abre directamente su app, sin formularios de empresa, login ni validación del viewer.
+«Canales insignia» conserva la lista de navegación a las apps particulares; consulta el directorio público HUB sin incorporar sus canales al monitor. El selector integrado cambia canales dentro de la EO confirmada. El enlace difundido por una EO abre directamente su app, sin formularios de empresa, login ni validación del viewer. El enlace superior TVD HUB lleva al portal Wix; desde otras EO, el acceso de Inicio regresa a TV Digital Internet.
 
 El portal comercial está separado en https://www.scad.mx/tvdigital y tiene su propio diseño y propósito. Los paneles administrativos mantienen su validación; no forman parte del acceso público de esta app.
 
 ## Datos y límites reales
 
 - No se cargan catálogos ni datos de ejemplo de CFCX. REVISTA comparte expresamente su fuente editorial pública y su respaldo aprobado.
-- El servidor debe confirmar el contexto HUB o la EO solicitada. Un catálogo general sin contexto se rechaza.
+- El servidor debe confirmar la EO solicitada (por defecto EO016). El directorio HUB se valida por separado. Un catálogo global o de otra EO se rechaza.
 - REVISTA está conectada al flujo público actual de CFCX, común a HUB y EO. Las pantallas de Videoteca, Espacios, Arcade y Cupones se conservan. Las que aún no tienen una fuente pública por contexto muestran estados vacíos reales. Los RIAs siguen pendientes, como en CFCX; no se simulan partidas, puntos o canjes.
 - Mi app conserva el diseño de tarjeta y las opciones de apariencia, con identidad pública del contexto. Se elimina el ingreso simulado de CFCX; no hay registros de espectadores.
 - El monitor conserva su lógica HLS/YouTube y de programación sincronizada. Solo se neutraliza un texto que mencionaba CFCX.
-- Preferencias y tema separados por APP/EO o HUB. No se almacenan catálogos/permisos para reproducción sin conexión.
+- Preferencias y tema separados por APP/EO. No se almacenan catálogos/permisos para reproducción sin conexión.
 - Cada dos minutos y al reactivar la pestaña se consulta el catálogo. Ante un error o revocación se retiran los canales previos del monitor.
-- La PWA conserva el enlace HUB/EO y la identidad al instalarse. Adopta la [instalación transversal SYS](docs/README.md#instalación-pwa-transversal--v0429-y-v0430); sin instrucciones Android ni tutorial duplicado. Validar instalación física en Safari/Chrome antes de anunciarla.
+- La PWA conserva el enlace EO y la identidad al instalarse; la instalación principal conserva su id y URL raíz. Adopta la [instalación transversal SYS](docs/README.md#instalación-pwa-transversal--v0429-y-v0430); sin instrucciones Android ni tutorial duplicado. Validar instalación física en Safari/Chrome antes de anunciarla.
 
 ## Conexión Wix · entregas históricas de referencia
 
@@ -81,7 +82,7 @@ Entrega `wix/panel-eo/INSTALACION.md`: página Panel_TVD_EO, HTML/Velo v0.2.0 y 
 
 ## Versión 0.3.5
 
-En Inicio del HUB, «Adquiere tu canal» aparece a la izquierda de «Canales insignia», enlaza a la página comercial configurada en `TVD_CONFIG.portalUrl` y abre una pestaña nueva. No aparece en el contexto EO. Se actualiza la versión y la caché de la PWA; monitor y backend sin cambios.
+Históricamente, en Inicio del HUB, «Adquiere tu canal» aparece a la izquierda de «Canales insignia», enlaza a la página comercial configurada en `TVD_CONFIG.portalUrl` y abre una pestaña nueva. No aparece en el contexto EO. Se actualiza la versión y la caché de la PWA; monitor y backend sin cambios.
 
 ## Versión 0.3.7
 
@@ -105,3 +106,11 @@ Entrega Wix prevista: tvdNucleo 2.3.13, tvdPublico 2.5.4, tvdComercial 1.3.1, tv
 ## Programación pública · v0.4.33
 
 Corrección de la asignación de Programa y Título de la emisión en `js/monitor.js` para títulos compuestos; se conservan los campos explícitos. Sin cambios en Wix, parrilla ni VPS. Versión visible y caché actualizadas desde v0.4.32; validación pública pendiente.
+
+
+
+## Separación de identidad y catálogo · v0.4.34
+
+La entrada principal sin parámetros se configura como EO016, titular de CH01 TV Digital Internet. El portal HUB de Wix conserva su propia publicación. El caso CH10 confirmó que un canal podía tener recepción aceptada y contrato vigente en EO016 sin publicarse en HUB; la oferta EO016 lo incluía y la oferta HUB no. La raíz PWA seleccionaba HUB y por eso omitía CH10.
+
+La PWA consulta `tvdCanales?codigoEO=EO016&app=TVD`; no usa `publicarHub` como requisito del selector. `?eo=...` conserva otras EO; el directorio continúa mediante `?hub=1` como consulta de navegación independiente. Si falla el directorio, no se retiran los canales EO; si falla la oferta EO, nunca se sustituye por la del HUB. Las consultas de programación, audiencia y preferencias comparten el contexto EO. La raíz mantiene el ID y start_url del manifiesto existente y migra la referencia de instalación local del antiguo contexto HUB a EO016; otros manifiestos se conservan. No se intervienen registros CMS, señales, VPS ni portal Wix en esta corrección. No se acredita publicación hasta contrastar la raíz en producción.

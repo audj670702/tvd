@@ -49,3 +49,13 @@ La biblioteca privada de TVD está pendiente de creación y recuperación de las
 
 ## Monitor · v0.4.32
 Etiqueta visual «TRANSMISIÓN CONTINUA» sustituye «EN VIVO» en HUB/EO. Se conserva la condición de visibilidad y toda la lógica de reproducción. Paneles Wix pendientes de contraste de fuentes vigentes. Prueba visual en producción pendiente.
+
+
+
+## Separación del portal HUB y la app TV Digital Internet · v0.4.34
+
+- **APP:** `https://tvd.scad.mx/` resuelve EO016 por defecto, con insignia CH01. La autoridad del selector es el catálogo público EO confirmado, no el indicador de publicación HUB.
+- **Portal:** `https://www.scad.mx/tvdigital` conserva el contexto y catálogo propios de HUB. Su publicación y CMS no se alteran.
+- **Navegación:** el directorio de insignias sigue siendo una consulta separada, sin fusionar listas. Desde otra EO, el acceso de Inicio vuelve a TV Digital Internet; TVD HUB abre Wix.
+- **Auditoría:** la consulta pública EO016 devolvió CH10 como COMPARTIDO; la consulta HUB no. En la versión publicada v0.4.33 la raíz resolvía HUB (configuración EO por defecto vacía), causa de la ausencia. La consulta EO explícita ya funcionaba.
+- **Fuentes de corrección:** config/contexto/canales/app/install, index, manifiesto y service worker. Preferencias, programación, monitor y audiencia derivan el contexto confirmado; no se modifica su motor. El manifiesto principal conserva ID y ruta anteriores. Pruebas de contrato, DOM e instalación; publicación y validación física de instalación pendientes.
