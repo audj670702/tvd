@@ -1,6 +1,6 @@
 # TV Digital Internet · App EO y portal TVD HUB
 
-**Versión preparada:** v0.4.34 (separación TV Digital Internet / TVD HUB). Base pública contrastada: v0.4.33. Publicación y contraste de v0.4.34 pendientes.
+**Versión publicada y verificada:** v0.4.34 (separación TV Digital Internet / TVD HUB), 31-12-2026.
 
 Antes de intervenir consultar [AGENTS.md](AGENTS.md), [biblioteca técnica](docs/README.md) y [premisas generales SYS](https://github.com/audj670702/scad-sys/blob/main/AGENTS.md). Este repositorio público contiene la PWA y entregas Wix históricas; no usar una entrega histórica como código vigente sin contraste.
 
@@ -64,7 +64,7 @@ GitHub Pages: main / raíz, dominio `tvd.scad.mx`, HTTPS. El archivo CNAME ya pe
 
 Desarrollo: `npm ci`, `npm test`, `npm run serve`. No se requiere compilación para publicar.
 
-Pruebas incluidas: filtrado EO/HUB, exclusión de canales ajenos/inactivos y datos privados, rechazo de contexto incorrecto, programación, preferencias separadas y DOM de los dos modos. Las pruebas DOM verifican cinco pestañas, cabecera, revista, monitor, selector/filtro, navegación del directorio HUB→EO por insignia, acceso EO→HUB, rutas, tema y estados de error. Datos aislados, sin escribir en CMS.
+Pruebas incluidas: filtrado EO/HUB, exclusión de canales ajenos/inactivos y datos privados, rechazo de contexto incorrecto, programación, preferencias separadas y DOM de los dos modos. Las pruebas DOM verifican cinco pestañas, cabecera, revista, monitor, selector/filtro, navegación del directorio de insignias hacia cada EO, enlace al portal HUB y regreso a TV Digital Internet, rutas, tema y estados de error. Datos aislados, sin escribir en CMS.
 
 ## Procedencia
 
@@ -113,4 +113,4 @@ Corrección de la asignación de Programa y Título de la emisión en `js/monito
 
 La entrada principal sin parámetros se configura como EO016, titular de CH01 TV Digital Internet. El portal HUB de Wix conserva su propia publicación. El caso CH10 confirmó que un canal podía tener recepción aceptada y contrato vigente en EO016 sin publicarse en HUB; la oferta EO016 lo incluía y la oferta HUB no. La raíz PWA seleccionaba HUB y por eso omitía CH10.
 
-La PWA consulta `tvdCanales?codigoEO=EO016&app=TVD`; no usa `publicarHub` como requisito del selector. `?eo=...` conserva otras EO; el directorio continúa mediante `?hub=1` como consulta de navegación independiente. Si falla el directorio, no se retiran los canales EO; si falla la oferta EO, nunca se sustituye por la del HUB. Las consultas de programación, audiencia y preferencias comparten el contexto EO. La raíz mantiene el ID y start_url del manifiesto existente y migra la referencia de instalación local del antiguo contexto HUB a EO016; otros manifiestos se conservan. No se intervienen registros CMS, señales, VPS ni portal Wix en esta corrección. No se acredita publicación hasta contrastar la raíz en producción.
+La PWA consulta `tvdCanales?codigoEO=EO016&app=TVD`; no usa `publicarHub` como requisito del selector. `?eo=...` conserva otras EO; el directorio continúa mediante `?hub=1` como consulta de navegación independiente. Si falla el directorio, no se retiran los canales EO; si falla la oferta EO, nunca se sustituye por la del HUB. Las consultas de programación, audiencia y preferencias comparten el contexto EO. La raíz mantiene el ID y start_url del manifiesto existente y migra la referencia de instalación local del antiguo contexto HUB a EO016; otros manifiestos se conservan. No se intervienen registros CMS, señales, VPS ni portal Wix en esta corrección. Publicación y contraste en producción verificados el 31-12-2026: la raíz muestra v0.4.34, identidad TV Digital Internet, CH01 insignia y CH10 en el selector; HUB conserva su catálogo independiente sin CH10. [Despliegue de GitHub Pages concluido con éxito](https://github.com/audj670702/tvd/actions/runs/53014292411). 53 pruebas automatizadas superadas; instalación física Android/iOS no verificada.
