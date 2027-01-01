@@ -9,18 +9,23 @@
   "lang": "es-MX",
   "icons": [
     {
-      "src": "./assets/tvd-install-192-v3.png?v=0.4.34",
+      "src": "./assets/tvd-install-192-v3.png?v=0.4.35",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/tvd-install-512-v3.png?v=0.4.34",
+      "src": "./assets/tvd-install-512-v3.png?v=0.4.35",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }
   ],
-  "id": "./"
+  "id": "./",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "./manifest.webmanifest"
+    }
+  ]
 }
-

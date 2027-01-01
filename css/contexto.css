@@ -65,3 +65,7 @@ html.tvd-embed body{display:flex;flex-direction:column;box-sizing:border-box;hei
 #installSlot{--scad-install-color:var(--accent);--scad-installed-color:var(--text)}
 :root{--scad-install-dialog-bg:var(--bg);--scad-install-dialog-color:var(--text);--scad-install-border:var(--line)}
 @media(max-width:420px){#installSlot .scad-pwa-install-button,#installSlot .scad-pwa-install-indicator{font-size:11px;padding-inline:3px}}
+
+#installSlot[hidden],html:not([data-tvd-installed]) .installation-info small span{display:none!important}
+.installation-info summary{cursor:pointer;font-size:.88rem}
+.installation-info small{display:block;margin-top:.5rem;font-size:.78rem;opacity:.7}

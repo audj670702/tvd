@@ -1,9 +1,9 @@
-/* TVD v0.4.34: adaptador de identidad y manifiesto; UI y ejecución pertenecen a SYS. */
+/* TVD v0.4.35: adaptador de identidad y manifiesto; UI y ejecución pertenecen a SYS. */
 (function(){
   'use strict';
   const params=new URLSearchParams(location.search);
   let contexto;try{contexto=window.TVD_CONTEXTO.resolver(location.search,window.TVD_CONFIG);}catch(_){contexto=null;}
-  const eo=contexto?.eo||'', raiz=contexto?.principal&&!contexto?.explicito;
+  const eo=contexto?.eo||'', raiz=contexto?.principal;
   const monitor=params.get('monitor')==='1'||window.self!==window.top;
   const valid=!!contexto;
   const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -23,7 +23,7 @@
     const context=eo,key='scad.pwa.instalada.TVD.'+encodeURIComponent(context),legacy='tvd.instalada.'+context;
     try{if((localStorage.getItem(legacy)==='1'||(raiz&&(localStorage.getItem('scad.pwa.instalada.TVD.HUB')==='1'||localStorage.getItem('tvd.instalada.HUB')==='1')))&&!localStorage.getItem(key))localStorage.setItem(key,'1');localStorage.removeItem(legacy);}catch(_){}
     target.replaceChildren();
-    window.SCAD_PWA_INSTALL.mount({target,app:'TVD',context,name:identity});
+    window.SCAD_PWA_INSTALL.mount({target,app:'TVD',context,name:identity,onInstalled(value){document.documentElement.toggleAttribute("data-tvd-installed",value);}});
     mounted=true;
   }
   // La entrada principal mantiene el manifiesto estático y los enlaces EO el propio. La respuesta EO se
@@ -49,6 +49,10 @@
     navigator.serviceWorker.register(new URL('service-worker.js',base).href).then(checkManifest).catch(()=>{});
   }
   if(monitor||!valid)return;
+  if(raiz){
+    identity=window.TVD_CONFIG.nombreEOPredeterminado;
+    document.addEventListener('DOMContentLoaded',mount,{once:true});
+  }
   window.addEventListener('tvd-identidad',function(e){
     if(identity||e.detail?.confirmada!==true||e.detail?.eo!==eo)return;
     identity=String(e.detail.nombre||'TV Digital').trim().slice(0,100)||'TV Digital';

@@ -692,7 +692,7 @@
   };
   V.mi = function () {
     var tema=STORE.getTheme(),nombre=nombreApp(),insignia=insigniaActual(),logo=DATA.identidad&&DATA.identidad.logo;
-    view.innerHTML='<section class="section"><h1 class="h1">Mi app</h1></section>'+
+    view.innerHTML='<section class="section"><h1 class="h1">Mi app</h1><details class="installation-info"><summary>Información de la app</summary><small>Versión '+esc(CFG.version)+' <span>· ✓ App instalada</span></small></details></section>'+
       '<section class="section"><div class="idcard"><div class="top">'+imagenCanal(logo,'identity-channel-logo')+'<div class="identity-channel-text"><small>'+'TV DIGITAL'+'</small><span class="brand">'+esc(nombre.toUpperCase())+'</span></div></div><div><div class="name">'+(insignia?'<span class="channel-code">'+esc(insignia.codigo)+'</span> <span class="channel-name">'+esc(insignia.nombre)+'</span>':esc(nombre))+'</div><div class="foot"><span>Acceso público</span><span>TV Digital</span></div></div></div></section>'+
       '<section class="section"><a class="link-arrow" href="'+esc(enlaceContexto(contexto.eo))+'" id="compartirApp">Compartir esta app '+I.chev+'</a><a class="link-arrow" href="'+esc(CFG.portalUrl)+'" target="_blank" rel="noopener">Portal TV Digital '+I.chev+'</a></section>'+
       '<section class="section"><h2 class="eyebrow">Apariencia</h2><div class="segmented" id="tema">'+[['auto','Automático'],['light','Claro'],['dark','Oscuro']].map(function(t){return '<button type="button" data-theme="'+t[0]+'" aria-pressed="'+(t[0]===tema)+'">'+t[1]+'</button>';}).join('')+'</div><p class="note">Automático sigue la configuración de tu celular.</p></section>'+
